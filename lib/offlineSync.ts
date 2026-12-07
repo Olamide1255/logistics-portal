@@ -129,9 +129,3 @@ export const processQueue = (): Promise<QueueResult> => {
   });
   return processingQueue;
 };
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('online', () => {
-    void processQueue();
-  });
-}
