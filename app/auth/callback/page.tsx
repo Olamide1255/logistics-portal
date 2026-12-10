@@ -29,7 +29,7 @@ export default function AuthCallbackPage() {
           hashParams.get('error');
 
         if (providerError) {
-          throw new Error(providerError.replace(/\\+/g, ' '));
+          throw new Error(providerError.replace(/\+/g, ' '));
         }
 
         // The invite API supplies this fixed redirect marker. The marker only
