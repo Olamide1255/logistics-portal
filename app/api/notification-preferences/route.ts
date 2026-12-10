@@ -55,11 +55,18 @@ export async function POST(req: Request) {
 
     const { data: profile, error: profileError } = await admin
       .from('profiles')
-      .select('company_id, is_platform_admin')
+      .select('company_id, role, is_platform_admin')
       .eq('id', user.id)
       .maybeSingle();
 
-    if (profileError || !profile || !profile.company_id || profile.is_platform_admin === true) {
+    const tenantRoles = ['Super Admin', 'Customer Service', 'Finance', 'Freight', 'Operations', 'RFS'];
+    if (
+      profileError ||
+      !profile ||
+      !profile.company_id ||
+      profile.is_platform_admin === true ||
+      !tenantRoles.includes(profile.role)
+    ) {
       return NextResponse.json({ error: 'An active tenant employee profile is required.' }, { status: 403 });
     }
 
