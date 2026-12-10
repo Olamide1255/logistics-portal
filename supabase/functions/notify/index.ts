@@ -68,10 +68,14 @@ serve(async (req) => {
         ? `https://logistics-portal-ten.vercel.app/dashboard/shipments/${encodeURIComponent(record.shipment_awb)}`
         : 'https://logistics-portal-ten.vercel.app/dashboard',
       filters: record.role_target === 'ALL'
-        ? [{ field: 'tag', key: 'company_id', relation: '=', value: record.company_id }]
+        ? [
+            { field: 'tag', key: 'company_id', relation: '=', value: record.company_id },
+            { field: 'tag', key: 'push_notifications', relation: '=', value: 'true' },
+          ]
         : [
             { field: 'tag', key: 'company_id', relation: '=', value: record.company_id },
             { field: 'tag', key: 'role', relation: '=', value: record.role_target },
+            { field: 'tag', key: 'push_notifications', relation: '=', value: 'true' },
           ],
     }
 
