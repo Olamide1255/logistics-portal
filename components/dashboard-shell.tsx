@@ -31,9 +31,12 @@ type NotificationRecord = {
   shipment_awb: string | null;
   title: string | null;
   message: string | null;
+  notification_reads?: { read_at: string }[];
 };
 
 type OneSignalInstance = {
+  login: (externalId: string) => Promise<void>;
+  logout: () => Promise<void>;
   User: {
     addTag: (key: string, value: string) => Promise<void>;
   };
@@ -55,6 +58,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const [userRole, setUserRole] = useState<string>('Loading...');
   const [userId, setUserId] = useState<string>('');
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [companyId, setCompanyId] = useState<string>('');
+  const [oneSignalIdentityReady, setOneSignalIdentityReady] = useState(false);
 
   const [companyInfo, setCompanyInfo] = useState({
     name: 'LogiFlow',
@@ -77,6 +82,62 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     preferencesRef.current = userPreferences;
   }, [userPreferences]);
+
+  useEffect(() => {
+    const handlePreferenceUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        sound_alerts: boolean;
+        push_notifications: boolean;
+      }>).detail;
+      if (!detail) return;
+      setUserPreferences(detail);
+      preferencesRef.current = detail;
+    };
+
+    window.addEventListener('logiflow:notification-preferences-updated', handlePreferenceUpdate);
+    return () => window.removeEventListener('logiflow:notification-preferences-updated', handlePreferenceUpdate);
+  }, []);
+
+  useEffect(() => {
+    setOneSignalIdentityReady(false);
+
+    if (
+      !userId ||
+      !companyId ||
+      !userRole ||
+      userRole === 'Loading...' ||
+      isPlatformAdmin ||
+      typeof window === 'undefined'
+    ) return;
+
+    let active = true;
+    const deferred = window.OneSignalDeferred ?? (window.OneSignalDeferred = []);
+    deferred.push(async (OneSignal) => {
+      try {
+        await OneSignal.login(userId);
+        await OneSignal.User.addTag('role', userRole);
+        await OneSignal.User.addTag('company_id', companyId);
+        if (active) setOneSignalIdentityReady(true);
+      } catch (error) {
+        console.error('Unable to identify the OneSignal user:', error);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [userId, companyId, userRole, isPlatformAdmin]);
+
+  useEffect(() => {
+    if (!oneSignalIdentityReady || typeof window === 'undefined') return;
+    const deferred = window.OneSignalDeferred ?? (window.OneSignalDeferred = []);
+    deferred.push(async (OneSignal) => {
+      await OneSignal.User.addTag(
+        'push_notifications',
+        userPreferences.push_notifications ? 'true' : 'false'
+      );
+    });
+  }, [oneSignalIdentityReady, userPreferences.push_notifications]);
 
   const [pushEnabled, setPushEnabled] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -131,7 +192,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const fetchNotifications = async (role: string) => {
     const { data, error } = await supabase
       .from('notifications')
-      .select('*')
+      .select('*, notification_reads(read_at)')
       .or(`role_target.eq.${role},role_target.eq.ALL`)
       .order('created_at', { ascending: false })
       .limit(30);
@@ -142,7 +203,11 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     }
 
     if (data) {
-      setNotifications(data as NotificationRecord[]);
+      setNotifications(data.map((notification) => ({
+        ...notification,
+        is_read: Array.isArray(notification.notification_reads)
+          && notification.notification_reads.length > 0
+      })) as NotificationRecord[]);
     }
   };
 
@@ -270,6 +335,8 @@ if (isPlatformAdmin) {
               return;
             }
 
+            setCompanyId(profile.company_id || '');
+
             let displayLogo = '/icon-192.png';
 
             if (comp.logo_url) {
@@ -295,28 +362,12 @@ if (isPlatformAdmin) {
           }
         }
 
-        // 4. OneSignal Tagging
-        if (typeof window !== 'undefined') {
-          const oneSignalDeferred =
-            window.OneSignalDeferred ?? (window.OneSignalDeferred = []);
-
-          oneSignalDeferred.push(async (OneSignal) => {
-            await OneSignal.User.addTag('role', role);
-
-            if (profile.company_id) {
-              await OneSignal.User.addTag(
-                'company_id',
-                profile.company_id
-              );
-            }
-
-            if (
-              Notification.permission === 'granted' ||
-              OneSignal.Notifications.permission
-            ) {
-              setPushEnabled(true);
-            }
-          });
+        if (
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        ) {
+          setPushEnabled(true);
         }
 
         if (cancelled) return;
@@ -555,6 +606,31 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
     setIsLoggingOut(true);
 
     try {
+      setOneSignalIdentityReady(false);
+
+      if (typeof window !== 'undefined') {
+        await new Promise<void>((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            resolve();
+          };
+
+          window.setTimeout(finish, 1500);
+          const deferred = window.OneSignalDeferred ?? (window.OneSignalDeferred = []);
+          deferred.push(async (OneSignal) => {
+            try {
+              await OneSignal.logout();
+            } catch (error) {
+              console.warn('OneSignal logout did not complete:', error);
+            } finally {
+              finish();
+            }
+          });
+        });
+      }
+
       const { error } = await supabase.auth.signOut();
 
       if (error) throw error;
@@ -572,12 +648,13 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
   };
 
   const markAsRead = async (id: string) => {
-    const { error } = await supabase
-      .from('notifications')
-      .update({ is_read: true })
-      .eq('id', id);
+    if (!userId) return;
 
-    if (error) {
+    const { error } = await supabase
+      .from('notification_reads')
+      .insert({ notification_id: id, user_id: userId });
+
+    if (error && error.code !== '23505') {
       console.error('Notification acknowledgement failed:', error);
       toast.error(
         'Unable to mark this notification as read. Please try again.'
@@ -751,6 +828,18 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
               )}
 
               <Link
+                href="/dashboard/notification-preferences"
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${
+                  pathname.includes('/dashboard/notification-preferences')
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <BellRing size={18} />
+                My Alerts
+              </Link>
+
+              <Link
                 href="/dashboard/shipments"
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
                   pathname.includes('/dashboard/shipments')
@@ -899,7 +988,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
               </div>
             )}
 
-            {!pushEnabled && isOnline && (
+            {!pushEnabled && isOnline && userPreferences.push_notifications && (
               <button
                 type="button"
                 onClick={requestPushPermission}
