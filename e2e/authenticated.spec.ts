@@ -89,6 +89,12 @@ test('Tenant user sees its own shipments but cannot see another tenant', async (
   await expect(page.getByText('STG-ALPHA-0001')).toBeVisible();
   await expect(page.getByText('STG-BETA-0001')).toHaveCount(0);
 
+  await page.goto('/dashboard/notification-preferences');
+  await expect(
+    page.getByRole('heading', { name: 'My Notification Preferences' })
+  ).toBeVisible();
+  await expect(page.getByLabel('Background push notifications')).toBeVisible();
+
   await page.getByRole('button', { name: /sign out|logout/i }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
