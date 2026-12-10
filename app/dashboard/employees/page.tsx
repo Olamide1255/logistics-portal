@@ -5,7 +5,7 @@ import { trackProductEvent } from '@/lib/product-analytics';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Users, ShieldAlert, Plus, X, Loader2 } from 'lucide-react';
-import { toast, Toaster } from 'sonner';
+import { toast } from 'sonner';
 
 const PAGE_SIZE = 50;
 
@@ -241,7 +241,6 @@ export default function EmployeeManagement() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      <Toaster position="top-right" richColors />
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
