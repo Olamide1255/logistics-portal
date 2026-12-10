@@ -62,6 +62,8 @@ serve(async (req) => {
 
     const body = {
       app_id: ONESIGNAL_APP_ID,
+      target_channel: 'push',
+      idempotency_key: record.id,
       headings: { en: record.title },
       contents: { en: record.message },
       url: record.shipment_awb
@@ -79,11 +81,11 @@ serve(async (req) => {
           ],
     }
 
-    const response = await fetch('https://onesignal.com/api/v1/notifications', {
+    const response = await fetch('https://api.onesignal.com/notifications', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        Authorization: `Basic ${ONESIGNAL_REST_API_KEY}`,
+        Authorization: `Key ${ONESIGNAL_REST_API_KEY}`,
       },
       body: JSON.stringify(body),
     })
@@ -92,6 +94,7 @@ serve(async (req) => {
     console.log('OneSignal notification delivery result', {
       status: response.status,
       recipients: data?.recipients ?? null,
+      notificationId: data?.id || null,
       errorCount: Array.isArray(data?.errors) ? data.errors.length : 0,
     })
 
@@ -99,7 +102,11 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: 'Notification provider rejected the request' }), { status: 502 })
     }
 
-    return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    if (typeof data?.id !== 'string' || !data.id) {
+      return new Response(JSON.stringify({ ok: true, delivered: false, reason: 'No subscribed recipients matched the audience' }), { status: 200 })
+    }
+
+    return new Response(JSON.stringify({ ok: true, delivered: true, notificationId: data.id }), { status: 200 })
   } catch (error) {
     console.error('Notification webhook failed:', error instanceof Error ? error.message : 'Unknown error')
     return new Response(JSON.stringify({ error: 'Notification processing failed' }), { status: 500 })
