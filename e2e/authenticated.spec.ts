@@ -17,7 +17,7 @@ async function signIn(
   await page.getByRole('button', { name: /sign in/i }).click();
 
   await expect(page).toHaveURL(
-    /\\/(?:platform|dashboard)(?:$|[/?#])/,
+    /\/(?:platform|dashboard)(?:$|[/?#])/,
     { timeout: 15000 }
   );
 }
