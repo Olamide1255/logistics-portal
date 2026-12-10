@@ -31,6 +31,7 @@ type NotificationRecord = {
   shipment_awb: string | null;
   title: string | null;
   message: string | null;
+  notification_reads?: { read_at: string }[];
 };
 
 type OneSignalInstance = {
@@ -157,7 +158,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const fetchNotifications = async (role: string) => {
     const { data, error } = await supabase
       .from('notifications')
-      .select('*')
+      .select('*, notification_reads(read_at)')
       .or(`role_target.eq.${role},role_target.eq.ALL`)
       .order('created_at', { ascending: false })
       .limit(30);
@@ -168,7 +169,11 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     }
 
     if (data) {
-      setNotifications(data as NotificationRecord[]);
+      setNotifications(data.map((notification) => ({
+        ...notification,
+        is_read: Array.isArray(notification.notification_reads)
+          && notification.notification_reads.length > 0
+      })) as NotificationRecord[]);
     }
   };
 
@@ -598,12 +603,13 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
   };
 
   const markAsRead = async (id: string) => {
-    const { error } = await supabase
-      .from('notifications')
-      .update({ is_read: true })
-      .eq('id', id);
+    if (!userId) return;
 
-    if (error) {
+    const { error } = await supabase
+      .from('notification_reads')
+      .insert({ notification_id: id, user_id: userId });
+
+    if (error && error.code !== '23505') {
       console.error('Notification acknowledgement failed:', error);
       toast.error(
         'Unable to mark this notification as read. Please try again.'
