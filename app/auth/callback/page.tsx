@@ -5,9 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 
-// Capture the implicit-flow fragment before Supabase Auth processes and clears it.
-const initialCallbackHash = typeof window !== 'undefined' ? window.location.hash : '';
-
 export default function AuthCallbackPage() {
   const router = useRouter();
   const started = useRef(false);
@@ -18,11 +15,16 @@ export default function AuthCallbackPage() {
     if (started.current) return;
     started.current = true;
 
+    // Read the current URL synchronously when the callback page mounts.
+    // Do not rely on a module-level value that may have been captured during
+    // route preloading or server rendering.
+    const callbackHash = window.location.hash;
+
     const completeConfirmation = async () => {
       try {
         const params = new URLSearchParams(window.location.search);
         const hashParams = new URLSearchParams(
-          initialCallbackHash.replace(/^#/, '')
+          callbackHash.replace(/^#/, '')
         );
 
         const providerError =
@@ -32,7 +34,7 @@ export default function AuthCallbackPage() {
           hashParams.get('error');
 
         if (providerError) {
-          throw new Error(providerError.replace(/\+/g, ' '));
+          throw new Error(providerError.replace(/\\+/g, ' '));
         }
 
         const code = params.get('code');
