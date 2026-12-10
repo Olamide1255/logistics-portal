@@ -144,7 +144,7 @@ test.describe('Invitation acceptance browser journey', () => {
     const callbackPath = await mockInviteSession(page);
     await page.goto(callbackPath.replace('type=invite', 'type=signup'));
 
-    await expect(page).toHaveURL(/\\/accept-invite$/);
+    await expect(page).toHaveURL(/\/accept-invite$/);
     await expect(page.getByRole('heading', { name: 'Accept your invitation' })).toBeVisible();
     await expect(page.getByLabel('Create password')).toBeVisible();
   });
