@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <meta name="supported-color-schemes" content="light">
+    <title>Confirm your LogiFlow email</title>
+  </head>
+  <body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Confirm your email to finish setting up your LogiFlow workspace.</div>
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f1f5f9;padding:32px 12px;">
+      <tr><td align="center">
+        <table role="presentation" cellpadding="0" cellspacing="0" width="600" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #e2e8f0;border-radius:18px;overflow:hidden;">
+          <tr><td style="padding:28px 36px;background:#312e81;">
+            <p style="margin:0;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:-.4px;">LogiFlow</p>
+            <p style="margin:7px 0 0;color:#c7d2fe;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;">Clarity and control across every shipment</p>
+          </td></tr>
+          <tr><td style="padding:40px 36px 36px;">
+            <p style="margin:0 0 10px;color:#4f46e5;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Workspace registration</p>
+            <h1 style="margin:0 0 16px;color:#0f172a;font-size:26px;line-height:1.25;">Confirm your email address</h1>
+            <p style="margin:0 0 14px;color:#475569;font-size:15px;line-height:1.7;">You're almost ready to use LogiFlow. Confirm this email address to complete your workspace administrator registration.</p>
+            <p style="margin:0 0 26px;color:#64748b;font-size:13px;line-height:1.6;">This request was made for <strong style="color:#334155;">{{ .Email }}</strong>.</p>
+            <table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#4f46e5" style="border-radius:10px;">
+              <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 22px;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;border-radius:10px;">Confirm email address</a>
+            </td></tr></table>
+            <p style="margin:26px 0 0;color:#64748b;font-size:12px;line-height:1.7;">If the button doesn't work, copy and paste this link into your browser:<br><a href="{{ .ConfirmationURL }}" style="color:#4f46e5;word-break:break-all;">Confirm your LogiFlow email</a></p>
+            <p style="margin:22px 0 0;color:#64748b;font-size:12px;line-height:1.6;">If you didn't create a LogiFlow workspace, you can ignore this email.</p>
+          </td></tr>
+          <tr><td style="padding:20px 36px;background:#f8fafc;border-top:1px solid #e2e8f0;">
+            <p style="margin:0;color:#64748b;font-size:11px;line-height:1.6;">LogiFlow · Secure workspace for logistics operations</p>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>
