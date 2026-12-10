@@ -2,7 +2,7 @@
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Settings, Save, Upload, ShieldAlert, Bell, Volume2 } from 'lucide-react';
+import { Settings, Save, Upload, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 
 type CompanySettingsData = {
@@ -25,8 +25,7 @@ export default function CompanySettings() {
   const [uploading, setUploading] = useState(false);
 
   const [formData, setFormData] = useState({
-    name: '', email: '', phone: '', address: '',
-    sound_alerts: true, push_notifications: true
+    name: '', email: '', phone: '', address: ''
   });
 
   useEffect(() => {
@@ -38,7 +37,7 @@ export default function CompanySettings() {
 
       const { data: profile } = await supabase
         .from('profiles')
-        .select('role, company_id, is_platform_admin, sound_alerts, push_notifications')
+        .select('role, company_id, is_platform_admin')
         .eq('id', user.id)
         .single();
       
@@ -69,9 +68,7 @@ export default function CompanySettings() {
             name: compData.name || '',
             email: compData.email || '',
             phone: compData.phone || '',
-            address: compData.address || '',
-            sound_alerts: profile.sound_alerts !== false,
-            push_notifications: profile.push_notifications !== false
+            address: compData.address || ''
           });
         }
       }
@@ -105,18 +102,6 @@ export default function CompanySettings() {
       }).eq('id', company.id);
       if (compError) throw compError;
 
-      const { error: profError } = await supabase.from('profiles').update({
-        sound_alerts: formData.sound_alerts,
-        push_notifications: formData.push_notifications,
-      }).eq('id', profileId);
-      if (profError) throw profError;
-
-      window.dispatchEvent(new CustomEvent('logiflow:notification-preferences-updated', {
-        detail: {
-          sound_alerts: formData.sound_alerts,
-          push_notifications: formData.push_notifications,
-        },
-      }));
       toast.success('Settings updated successfully!');
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unable to save company settings. Please try again.';
@@ -247,20 +232,6 @@ export default function CompanySettings() {
               <input type="text" id="company-address" name="address" value={formData.address} onChange={handleChange} className="w-full border border-slate-200 p-2.5 rounded-xl text-sm text-slate-900" placeholder="123 Logistics Way, Lagos" />
             </div>
             
-            <div className="pt-4 border-t border-slate-100">
-              <h3 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2"><Bell size={16}/> Notification Preferences</h3>
-              <div className="space-y-3">
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input type="checkbox" name="sound_alerts" checked={formData.sound_alerts} onChange={handleChange} className="w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500" />
-                  <span className="text-sm font-medium text-slate-700 flex items-center gap-2"><Volume2 size={14}/> Play sound for new alerts</span>
-                </label>
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input type="checkbox" name="push_notifications" checked={formData.push_notifications} onChange={handleChange} className="w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500" />
-                  <span className="text-sm font-medium text-slate-700">Receive background push notifications</span>
-                </label>
-              </div>
-            </div>
-
             <div className="pt-4 border-t border-slate-100">
               <button type="submit" disabled={saving} className="flex items-center justify-center gap-2 w-full bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition-all shadow-md">
                 <Save size={18} /> {saving ? 'Saving...' : 'Save Changes'}
