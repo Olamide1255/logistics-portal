@@ -783,6 +783,18 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
               )}
 
               <Link
+                href="/dashboard/notification-preferences"
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${
+                  pathname.includes('/dashboard/notification-preferences')
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <BellRing size={18} />
+                My Alerts
+              </Link>
+
+              <Link
                 href="/dashboard/shipments"
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
                   pathname.includes('/dashboard/shipments')
