@@ -111,6 +111,12 @@ export default function CompanySettings() {
       }).eq('id', profileId);
       if (profError) throw profError;
 
+      window.dispatchEvent(new CustomEvent('logiflow:notification-preferences-updated', {
+        detail: {
+          sound_alerts: formData.sound_alerts,
+          push_notifications: formData.push_notifications,
+        },
+      }));
       toast.success('Settings updated successfully!');
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unable to save company settings. Please try again.';
