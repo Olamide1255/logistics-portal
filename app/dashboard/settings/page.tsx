@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Settings, Save, Upload, ShieldAlert, Bell, Volume2 } from 'lucide-react';
-import { toast, Toaster } from 'sonner';
+import { toast } from 'sonner';
 
 type CompanySettingsData = {
   id: string;
@@ -187,7 +187,6 @@ export default function CompanySettings() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <Toaster position="top-right" richColors />
       <div>
         <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-3">
           <Settings className="text-indigo-600" size={32} /> Company Settings
