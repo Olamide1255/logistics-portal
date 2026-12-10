@@ -35,6 +35,8 @@ type NotificationRecord = {
 };
 
 type OneSignalInstance = {
+  login: (externalId: string) => Promise<void>;
+  logout: () => Promise<void>;
   User: {
     addTag: (key: string, value: string) => Promise<void>;
   };
@@ -56,6 +58,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const [userRole, setUserRole] = useState<string>('Loading...');
   const [userId, setUserId] = useState<string>('');
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [companyId, setCompanyId] = useState<string>('');
+  const [oneSignalIdentityReady, setOneSignalIdentityReady] = useState(false);
 
   const [companyInfo, setCompanyInfo] = useState({
     name: 'LogiFlow',
@@ -95,7 +99,37 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!userId || isPlatformAdmin || typeof window === 'undefined') return;
+    setOneSignalIdentityReady(false);
+
+    if (
+      !userId ||
+      !companyId ||
+      !userRole ||
+      userRole === 'Loading...' ||
+      isPlatformAdmin ||
+      typeof window === 'undefined'
+    ) return;
+
+    let active = true;
+    const deferred = window.OneSignalDeferred ?? (window.OneSignalDeferred = []);
+    deferred.push(async (OneSignal) => {
+      try {
+        await OneSignal.login(userId);
+        await OneSignal.User.addTag('role', userRole);
+        await OneSignal.User.addTag('company_id', companyId);
+        if (active) setOneSignalIdentityReady(true);
+      } catch (error) {
+        console.error('Unable to identify the OneSignal user:', error);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [userId, companyId, userRole, isPlatformAdmin]);
+
+  useEffect(() => {
+    if (!oneSignalIdentityReady || typeof window === 'undefined') return;
     const deferred = window.OneSignalDeferred ?? (window.OneSignalDeferred = []);
     deferred.push(async (OneSignal) => {
       await OneSignal.User.addTag(
@@ -103,7 +137,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         userPreferences.push_notifications ? 'true' : 'false'
       );
     });
-  }, [userId, isPlatformAdmin, userPreferences.push_notifications]);
+  }, [oneSignalIdentityReady, userPreferences.push_notifications]);
 
   const [pushEnabled, setPushEnabled] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -240,6 +274,7 @@ if (isPlatformAdmin) {
         const role = profile.role || 'Unknown';
 
         setUserRole(role);
+        setCompanyId(profile.company_id || '');
         setIsPlatformAdmin(false);
 
         setUserPreferences({
@@ -326,28 +361,12 @@ if (isPlatformAdmin) {
           }
         }
 
-        // 4. OneSignal Tagging
-        if (typeof window !== 'undefined') {
-          const oneSignalDeferred =
-            window.OneSignalDeferred ?? (window.OneSignalDeferred = []);
-
-          oneSignalDeferred.push(async (OneSignal) => {
-            await OneSignal.User.addTag('role', role);
-
-            if (profile.company_id) {
-              await OneSignal.User.addTag(
-                'company_id',
-                profile.company_id
-              );
-            }
-
-            if (
-              Notification.permission === 'granted' ||
-              OneSignal.Notifications.permission
-            ) {
-              setPushEnabled(true);
-            }
-          });
+        if (
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        ) {
+          setPushEnabled(true);
         }
 
         if (cancelled) return;
@@ -586,6 +605,31 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
     setIsLoggingOut(true);
 
     try {
+      setOneSignalIdentityReady(false);
+
+      if (typeof window !== 'undefined') {
+        await new Promise<void>((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            resolve();
+          };
+
+          window.setTimeout(finish, 1500);
+          const deferred = window.OneSignalDeferred ?? (window.OneSignalDeferred = []);
+          deferred.push(async (OneSignal) => {
+            try {
+              await OneSignal.logout();
+            } catch (error) {
+              console.warn('OneSignal logout did not complete:', error);
+            } finally {
+              finish();
+            }
+          });
+        });
+      }
+
       const { error } = await supabase.auth.signOut();
 
       if (error) throw error;
