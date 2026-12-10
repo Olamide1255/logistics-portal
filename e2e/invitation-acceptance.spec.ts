@@ -100,10 +100,10 @@ test.describe('Invitation acceptance browser journey', () => {
   });
 
   test('rejects an expired, reused, or sessionless invitation link', async ({ page }) => {
-    await page.goto('/auth/callback?flow=invite');
+    await page.goto('/auth/callback?flow=invite#type=invite');
 
     await expect(page.getByRole('heading', { name: 'Link verification failed' })).toBeVisible();
-    await expect(page.getByText(/invalid, expired, or has already been used/i)).toBeVisible();
+    await expect(page.getByText(/This link is invalid, expired, or has already been used/i)).toBeVisible();
   });
 
   test('does not treat an existing signed-in session as proof of an invitation', async ({ page }) => {
