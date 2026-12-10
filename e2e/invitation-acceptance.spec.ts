@@ -133,11 +133,20 @@ test.describe('Invitation acceptance browser journey', () => {
       }));
     }, { token: accessToken, invitee: INVITEE });
 
-    await page.goto('/auth/callback?flow=invite');
+    await page.goto('/auth/callback?flow=invite#type=invite');
 
     await expect(page.getByRole('heading', { name: 'Link verification failed' })).toBeVisible();
     await expect(page.getByText(/missing its verification token/i)).toBeVisible();
     await expect(page).toHaveURL(/\/auth\/callback\?flow=invite$/);
+  });
+
+  test('routes a resent signup credential back through invitation acceptance', async ({ page }) => {
+    const callbackPath = await mockInviteSession(page);
+    await page.goto(callbackPath.replace('type=invite', 'type=signup'));
+
+    await expect(page).toHaveURL(/\\/accept-invite$/);
+    await expect(page.getByRole('heading', { name: 'Accept your invitation' })).toBeVisible();
+    await expect(page.getByLabel('Create password')).toBeVisible();
   });
 
   test('does not allow password setup when the invitation has no company profile', async ({ page }) => {
