@@ -78,6 +78,32 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     preferencesRef.current = userPreferences;
   }, [userPreferences]);
 
+  useEffect(() => {
+    const handlePreferenceUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        sound_alerts: boolean;
+        push_notifications: boolean;
+      }>).detail;
+      if (!detail) return;
+      setUserPreferences(detail);
+      preferencesRef.current = detail;
+    };
+
+    window.addEventListener('logiflow:notification-preferences-updated', handlePreferenceUpdate);
+    return () => window.removeEventListener('logiflow:notification-preferences-updated', handlePreferenceUpdate);
+  }, []);
+
+  useEffect(() => {
+    if (!userId || isPlatformAdmin || typeof window === 'undefined') return;
+    const deferred = window.OneSignalDeferred ?? (window.OneSignalDeferred = []);
+    deferred.push(async (OneSignal) => {
+      await OneSignal.User.addTag(
+        'push_notifications',
+        userPreferences.push_notifications ? 'true' : 'false'
+      );
+    });
+  }, [userId, isPlatformAdmin, userPreferences.push_notifications]);
+
   const [pushEnabled, setPushEnabled] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && 'Notification' in window) {
       return Notification.permission === 'granted';
