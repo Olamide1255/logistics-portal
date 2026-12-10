@@ -943,7 +943,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
               </div>
             )}
 
-            {!pushEnabled && isOnline && (
+            {!pushEnabled && isOnline && userPreferences.push_notifications && (
               <button
                 type="button"
                 onClick={requestPushPermission}
