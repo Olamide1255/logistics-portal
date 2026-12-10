@@ -17,7 +17,6 @@ type CompanySettingsData = {
 
 export default function CompanySettings() {
   const [company, setCompany] = useState<CompanySettingsData | null>(null);
-  const [profileId, setProfileId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -32,8 +31,6 @@ export default function CompanySettings() {
     const fetchCompany = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-
-      setProfileId(user.id);
 
       const { data: profile } = await supabase
         .from('profiles')
