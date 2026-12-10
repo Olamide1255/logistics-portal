@@ -13,22 +13,21 @@ function getInvitationRedirectUrl() {
   const vercelUrl = process.env.VERCEL_URL?.trim();
   const vercelPreviewUrl =
     process.env.VERCEL_ENV === 'preview' && vercelUrl
-      ? \`https://\${vercelUrl}\`
+      ? 'https://' + vercelUrl
       : null;
 
   const siteUrl =
     vercelPreviewUrl ||
     configuredUrl ||
-    (vercelUrl ? \`https://\${vercelUrl}\` : null) ||
+    (vercelUrl ? 'https://' + vercelUrl : null) ||
     (process.env.NODE_ENV === 'development' ? 'http://localhost:3000' : null);
 
   if (!siteUrl) {
     throw new Error('NEXT_PUBLIC_SITE_URL must be configured before sending invitations.');
   }
 
-  return \`\${siteUrl}/auth/callback?flow=invite\`;
+  return siteUrl + '/auth/callback?flow=invite';
 }
-
 function getAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
