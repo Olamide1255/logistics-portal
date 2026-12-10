@@ -29,8 +29,13 @@ export default function AuthCallbackPage() {
           hashParams.get('error');
 
         if (providerError) {
-          throw new Error(providerError.replace(/\+/g, ' '));
+          throw new Error(providerError.replace(/\\+/g, ' '));
         }
+
+        // The invite API supplies this fixed redirect marker. The marker only
+        // selects the next screen; a verified Supabase session is still required.
+        const isInvitation =
+          params.get('flow') === 'invite' || hashParams.get('type') === 'invite';
 
         const code = params.get('code');
 
@@ -45,10 +50,19 @@ export default function AuthCallbackPage() {
 
         if (!data.session) {
           throw new Error(
-            'The confirmation link is invalid, expired, or has already been used. Please request a new confirmation email.'
+            'This link is invalid, expired, or has already been used. Please ask your company administrator to send a new invitation.'
           );
         }
 
+        if (isInvitation) {
+          // Keep the verified invite session alive until the invitee chooses
+          // their password. This is a navigation hint, not an authorization claim.
+          window.sessionStorage.setItem('logiflow-invite-acceptance', '1');
+          router.replace('/accept-invite');
+          return;
+        }
+
+        // Signup confirmations remain separate from invitation acceptance.
         const { error: signOutError } = await supabase.auth.signOut({
           scope: 'local',
         });
@@ -57,11 +71,11 @@ export default function AuthCallbackPage() {
 
         router.replace('/login?confirmed=1');
       } catch (error) {
-        console.error('Email confirmation error:', error);
+        console.error('Authentication callback error:', error);
         setMessage(
           error instanceof Error
             ? error.message
-            : 'We could not confirm your email address. Please try again.'
+            : 'We could not complete this authentication link. Please try again.'
         );
         setHasError(true);
       }
@@ -74,7 +88,7 @@ export default function AuthCallbackPage() {
     <main className="min-h-screen flex items-center justify-center px-6">
       <div className="w-full max-w-md text-center space-y-4">
         <h1 className="text-2xl font-semibold">
-          {hasError ? 'Email confirmation failed' : 'Verifying your email'}
+          {hasError ? 'Link verification failed' : 'Verifying your link'}
         </h1>
 
         <p className="text-sm text-gray-600">{message}</p>
