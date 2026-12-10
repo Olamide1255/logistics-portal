@@ -11,53 +11,15 @@ async function signIn(
   email: string,
   password: string
 ) {
-  // Temporary authentication diagnostics
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      console.log('[BROWSER ERROR]', msg.text());
-    }
-  });
-
-  page.on('pageerror', (error) => {
-    console.log('[PAGE ERROR]', error.message);
-  });
-
-  page.on('response', (response) => {
-    if (response.url().includes('/auth/v1/token')) {
-      console.log('[AUTH RESPONSE]', response.status());
-    }
-  });
-
-  page.on('requestfailed', (request) => {
-    if (request.url().includes('/auth/')) {
-      console.log(
-        '[AUTH REQUEST FAILED]',
-        request.failure()?.errorText
-      );
-    }
-  });
-
   await page.goto('/login');
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: /sign in/i }).click();
 
-// Wait for authentication to complete and the app to leave the login page.
-await expect(page).toHaveURL(
-  /\/(?:platform|dashboard)(?:$|[/?#])/,
-  { timeout: 15000 }
-);
-
-  // Inspect login outcome without printing credentials or tokens
-  const diagnostic = await page.evaluate(() => ({
-    url: window.location.href,
-    title: document.title,
-    storageKeys: Object.keys(localStorage).filter((key) =>
-      key.includes('auth-token')
-    ),
-  }));
-
-  console.log('[LOGIN DIAGNOSTIC]', diagnostic);
+  await expect(page).toHaveURL(
+    /\\/(?:platform|dashboard)(?:$|[/?#])/,
+    { timeout: 15000 }
+  );
 }
 
 test('Platform Admin can navigate, reload, see both tenant fixtures and sign out cleanly', async ({ page }) => {
