@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 
+// Capture the implicit-flow fragment before Supabase Auth processes and clears it.
+const initialCallbackHash = typeof window !== 'undefined' ? window.location.hash : '';
+
 export default function AuthCallbackPage() {
   const router = useRouter();
   const started = useRef(false);
@@ -19,7 +22,7 @@ export default function AuthCallbackPage() {
       try {
         const params = new URLSearchParams(window.location.search);
         const hashParams = new URLSearchParams(
-          window.location.hash.replace(/^#/, '')
+          initialCallbackHash.replace(/^#/, '')
         );
 
         const providerError =
@@ -32,12 +35,18 @@ export default function AuthCallbackPage() {
           throw new Error(providerError.replace(/\+/g, ' '));
         }
 
-        // The invite API supplies this fixed redirect marker. The marker only
-        // selects the next screen; a verified Supabase session is still required.
-        const isInvitation =
-          params.get('flow') === 'invite' || hashParams.get('type') === 'invite';
-
         const code = params.get('code');
+        const invitationRequested = params.get('flow') === 'invite';
+        const inviteTokenDetected = hashParams.get('type') === 'invite';
+        const isInvitation = inviteTokenDetected || (invitationRequested && !!code);
+
+        // Do not let an unrelated, pre-existing signed-in session stand in for
+        // a missing or expired invitation token.
+        if (invitationRequested && !inviteTokenDetected && !code) {
+          throw new Error(
+            'This invitation link is missing its verification token. Please open the latest invitation email or ask your administrator to resend it.'
+          );
+        }
 
         if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
