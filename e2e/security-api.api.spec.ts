@@ -29,3 +29,26 @@ test('public tracking logo endpoint rejects malformed tracking tokens', async ({
 
   expect(response.status()).toBe(404);
 });
+
+test('personal notification preferences endpoint rejects unauthenticated requests', async ({ request }) => {
+  const response = await request.post('/api/notification-preferences', {
+    data: {
+      sound_alerts: false,
+      push_notifications: false,
+    },
+  });
+
+  expect(response.status()).toBe(401);
+});
+
+test('personal notification preferences endpoint rejects an empty bearer token', async ({ request }) => {
+  const response = await request.post('/api/notification-preferences', {
+    headers: { Authorization: 'Bearer ' },
+    data: {
+      sound_alerts: false,
+      push_notifications: false,
+    },
+  });
+
+  expect(response.status()).toBe(401);
+});
