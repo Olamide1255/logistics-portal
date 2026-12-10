@@ -78,6 +78,12 @@ test.describe('Invitation acceptance browser journey', () => {
     await expect(page.getByRole('heading', { name: 'Accept your invitation' })).toBeVisible();
     await expect(page.getByText(INVITEE.email)).toBeVisible();
 
+    // Dismiss optional analytics consent so it cannot intercept the form submit.
+    const rejectOptional = page.getByRole('button', { name: 'Reject optional' });
+    if (await rejectOptional.isVisible().catch(() => false)) {
+      await rejectOptional.click();
+    }
+
     await page.getByLabel('Create password').fill('A-Strong-Test-Password-2026!');
     await page.getByLabel('Confirm password').fill('A-Strong-Test-Password-2026!');
 
@@ -99,7 +105,6 @@ test.describe('Invitation acceptance browser journey', () => {
     await expect(page.getByRole('heading', { name: 'Link verification failed' })).toBeVisible();
     await expect(page.getByText(/invalid, expired, or has already been used/i)).toBeVisible();
   });
-
 
   test('does not treat an existing signed-in session as proof of an invitation', async ({ page }) => {
     await mockInviteSession(page);
@@ -132,6 +137,7 @@ test.describe('Invitation acceptance browser journey', () => {
 
     await expect(page.getByRole('heading', { name: 'Link verification failed' })).toBeVisible();
     await expect(page.getByText(/missing its verification token/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/auth\/callback\?flow=invite$/);
   });
 
   test('does not allow password setup when the invitation has no company profile', async ({ page }) => {
@@ -140,7 +146,9 @@ test.describe('Invitation acceptance browser journey', () => {
     await page.goto(callbackPath);
 
     await expect(page).toHaveURL(/\/accept-invite$/);
-    await expect(page.getByRole('alert')).toContainText(/could not find the company access/i);
+    await expect(
+      page.getByText(/could not find the company access assigned to this invitation/i)
+    ).toBeVisible();
     await expect(page.getByLabel('Create password')).toHaveCount(0);
   });
 
