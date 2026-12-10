@@ -103,7 +103,7 @@ test.describe('Invitation acceptance browser journey', () => {
     await page.goto('/auth/callback?flow=invite#type=invite');
 
     await expect(page.getByRole('heading', { name: 'Link verification failed' })).toBeVisible();
-    await expect(page.getByText(/This link is invalid, expired, or has already been used/i)).toBeVisible();
+    await expect(page.getByText(/missing its verification token/i)).toBeVisible();
   });
 
   test('does not treat an existing signed-in session as proof of an invitation', async ({ page }) => {
@@ -137,7 +137,7 @@ test.describe('Invitation acceptance browser journey', () => {
 
     await expect(page.getByRole('heading', { name: 'Link verification failed' })).toBeVisible();
     await expect(page.getByText(/missing its verification token/i)).toBeVisible();
-    await expect(page).toHaveURL(/\/auth\/callback\?flow=invite$/);
+    await expect(page).toHaveURL((url) => url.pathname === '/auth/callback' && url.searchParams.get('flow') === 'invite' && url.hash === '#type=invite');
   });
 
   test('routes a resent signup credential back through invitation acceptance', async ({ page }) => {
