@@ -7,7 +7,23 @@ const ALLOWED_ROLES = ['Customer Service', 'Finance', 'Freight', 'RFS', 'Operati
 const ALLOWED_DEPARTMENTS = ['Customer Service', 'Finance', 'Freight', 'RFS', 'Operations', 'Management'] as const;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function getAdminClient() {
+
+function getInvitationRedirectUrl() {
+  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\\/+$/, '');
+  const vercelUrl = process.env.VERCEL_URL?.trim();
+
+  const siteUrl =
+    configuredUrl ||
+    (vercelUrl ? `https://${vercelUrl}` : null) ||
+    (process.env.NODE_ENV === 'development' ? 'http://localhost:3000' : null);
+
+  if (!siteUrl) {
+    throw new Error('NEXT_PUBLIC_SITE_URL must be configured before sending invitations.');
+  }
+
+  return `${siteUrl}/auth/callback?flow=invite`;
+}
+\nfunction getAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceRoleKey) throw new Error('Invitation service is not configured.');
@@ -133,7 +149,7 @@ export async function POST(req: Request) {
       await updateInviteState(admin, targetCompanyId, 'pending', email);
     }
 
-    // If the first attempt created the Auth user but failed before creating its profile,
+    const invitationRedirectTo = getInvitationRedirectUrl();\n\n    // If the first attempt created the Auth user but failed before creating its profile,
     // reuse that pending identity instead of creating a duplicate or deleting the account.
     const existingUser = await findAuthUserByEmail(admin, email);
 
@@ -159,12 +175,12 @@ export async function POST(req: Request) {
       // Confirmed identities can be attached without another email. Pending identities
       // receive a fresh confirmation message before the missing tenant profile is added.
       if (!existingUser.email_confirmed_at) {
-        const { error: resendError } = await admin.auth.resend({ type: 'signup', email });
+        const { error: resendError } = await admin.auth.resend({\n          type: 'signup',\n          email,\n          options: { emailRedirectTo: invitationRedirectTo },\n        });
         if (resendError) throw new Error('The account exists but its invitation could not be resent: ' + resendError.message);
       }
       authUserId = existingUser.id;
     } else {
-      const { data: inviteData, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email);
+      const { data: inviteData, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {\n        redirectTo: invitationRedirectTo,\n      });
       if (inviteError || !inviteData.user) throw inviteError || new Error('Unable to create the invitation.');
       authUserId = inviteData.user.id;
     }
