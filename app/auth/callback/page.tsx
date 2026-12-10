@@ -15,11 +15,16 @@ export default function AuthCallbackPage() {
     if (started.current) return;
     started.current = true;
 
+    // Read the current URL synchronously when the callback page mounts.
+    // Do not rely on a module-level value that may have been captured during
+    // route preloading or server rendering.
+    const callbackHash = window.location.hash;
+
     const completeConfirmation = async () => {
       try {
         const params = new URLSearchParams(window.location.search);
         const hashParams = new URLSearchParams(
-          window.location.hash.replace(/^#/, '')
+          callbackHash.replace(/^#/, '')
         );
 
         const providerError =
@@ -33,6 +38,20 @@ export default function AuthCallbackPage() {
         }
 
         const code = params.get('code');
+        const invitationRequested = params.get('flow') === 'invite';
+        const inviteTokenDetected = hashParams.get('type') === 'invite';
+        const hasAuthCredential = !!code || !!hashParams.get('access_token');
+        const isInvitation =
+          hasAuthCredential && (inviteTokenDetected || invitationRequested);
+
+        // A flow marker or token type alone is not proof of an invitation.
+        // Require an actual credential so an existing signed-in session cannot
+        // be reused when the invitation token is missing or expired.
+        if ((invitationRequested || inviteTokenDetected) && !hasAuthCredential) {
+          throw new Error(
+            'This invitation link is missing its verification token. Please open the latest invitation email or ask your administrator to resend it.'
+          );
+        }
 
         if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
@@ -45,10 +64,19 @@ export default function AuthCallbackPage() {
 
         if (!data.session) {
           throw new Error(
-            'The confirmation link is invalid, expired, or has already been used. Please request a new confirmation email.'
+            'This link is invalid, expired, or has already been used. Please ask your company administrator to send a new invitation.'
           );
         }
 
+        if (isInvitation) {
+          // Keep the verified invite session alive until the invitee chooses
+          // their password. This is a navigation hint, not an authorization claim.
+          window.sessionStorage.setItem('logiflow-invite-acceptance', '1');
+          router.replace('/accept-invite');
+          return;
+        }
+
+        // Signup confirmations remain separate from invitation acceptance.
         const { error: signOutError } = await supabase.auth.signOut({
           scope: 'local',
         });
@@ -57,11 +85,11 @@ export default function AuthCallbackPage() {
 
         router.replace('/login?confirmed=1');
       } catch (error) {
-        console.error('Email confirmation error:', error);
+        console.error('Authentication callback error:', error);
         setMessage(
           error instanceof Error
             ? error.message
-            : 'We could not confirm your email address. Please try again.'
+            : 'We could not complete this authentication link. Please try again.'
         );
         setHasError(true);
       }
@@ -74,7 +102,7 @@ export default function AuthCallbackPage() {
     <main className="min-h-screen flex items-center justify-center px-6">
       <div className="w-full max-w-md text-center space-y-4">
         <h1 className="text-2xl font-semibold">
-          {hasError ? 'Email confirmation failed' : 'Verifying your email'}
+          {hasError ? 'Link verification failed' : 'Verifying your link'}
         </h1>
 
         <p className="text-sm text-gray-600">{message}</p>

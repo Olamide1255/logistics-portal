@@ -43,6 +43,8 @@ jobs:
         run: npm run test:e2e -- e2e/security-api.api.spec.ts
       - name: Run local browser smoke tests
         run: npm run test:e2e -- e2e/smoke.spec.ts
+      - name: Run invitation acceptance browser journey
+        run: npm run test:e2e -- e2e/invitation-acceptance.spec.ts
       - name: Run authenticated staging journeys
         if: ${{ env.E2E_PLATFORM_ADMIN_PASSWORD != '' && env.E2E_TENANT_PASSWORD != '' }}
         run: npm run test:e2e -- e2e/authenticated.spec.ts
