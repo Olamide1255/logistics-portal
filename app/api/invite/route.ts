@@ -19,7 +19,6 @@ function getInvitationRedirectUrl() {
   const siteUrl =
     vercelPreviewUrl ||
     configuredUrl ||
-    (vercelUrl ? 'https://' + vercelUrl : null) ||
     (process.env.NODE_ENV === 'development' ? 'http://localhost:3000' : null);
 
   if (!siteUrl) {
