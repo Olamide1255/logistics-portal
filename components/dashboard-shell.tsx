@@ -274,7 +274,6 @@ if (isPlatformAdmin) {
         const role = profile.role || 'Unknown';
 
         setUserRole(role);
-        setCompanyId(profile.company_id || '');
         setIsPlatformAdmin(false);
 
         setUserPreferences({
@@ -335,6 +334,8 @@ if (isPlatformAdmin) {
               window.location.replace('/login');
               return;
             }
+
+            setCompanyId(profile.company_id || '');
 
             let displayLogo = '/icon-192.png';
 
