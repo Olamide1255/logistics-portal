@@ -34,17 +34,20 @@ export default function AuthCallbackPage() {
           hashParams.get('error');
 
         if (providerError) {
-          throw new Error(providerError.replace(/\\+/g, ' '));
+          throw new Error(providerError.replace(/\+/g, ' '));
         }
 
         const code = params.get('code');
         const invitationRequested = params.get('flow') === 'invite';
         const inviteTokenDetected = hashParams.get('type') === 'invite';
-        const isInvitation = inviteTokenDetected || (invitationRequested && !!code);
+        const hasAuthCredential = !!code || !!hashParams.get('access_token');
+        const isInvitation =
+          hasAuthCredential && (inviteTokenDetected || invitationRequested);
 
-        // Do not let an unrelated, pre-existing signed-in session stand in for
-        // a missing or expired invitation token.
-        if (invitationRequested && !inviteTokenDetected && !code) {
+        // A flow marker or token type alone is not proof of an invitation.
+        // Require an actual credential so an existing signed-in session cannot
+        // be reused when the invitation token is missing or expired.
+        if ((invitationRequested || inviteTokenDetected) && !hasAuthCredential) {
           throw new Error(
             'This invitation link is missing its verification token. Please open the latest invitation email or ask your administrator to resend it.'
           );
