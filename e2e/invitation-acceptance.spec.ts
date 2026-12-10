@@ -100,6 +100,40 @@ test.describe('Invitation acceptance browser journey', () => {
     await expect(page.getByText(/invalid, expired, or has already been used/i)).toBeVisible();
   });
 
+
+  test('does not treat an existing signed-in session as proof of an invitation', async ({ page }) => {
+    await mockInviteSession(page);
+    const accessToken = makeAccessToken();
+
+    await page.addInitScript(({ token, invitee }) => {
+      const now = Math.floor(Date.now() / 1000);
+      window.localStorage.setItem('sb-wudpgqqicypdipxzsrgj-auth-token', JSON.stringify({
+        access_token: token,
+        refresh_token: 'pre-existing-session-refresh-token',
+        token_type: 'bearer',
+        expires_in: 3600,
+        expires_at: now + 3600,
+        user: {
+          id: invitee.id,
+          aud: 'authenticated',
+          role: 'authenticated',
+          email: invitee.email,
+          email_confirmed_at: new Date().toISOString(),
+          created_at: new Date().toISOString(),
+          app_metadata: { provider: 'email', providers: ['email'] },
+          user_metadata: {},
+          identities: [],
+          is_anonymous: false,
+        },
+      }));
+    }, { token: accessToken, invitee: INVITEE });
+
+    await page.goto('/auth/callback?flow=invite');
+
+    await expect(page.getByRole('heading', { name: 'Link verification failed' })).toBeVisible();
+    await expect(page.getByText(/missing its verification token/i)).toBeVisible();
+  });
+
   test('does not allow password setup when the invitation has no company profile', async ({ page }) => {
     const callbackPath = await mockInviteSession(page, false);
 
