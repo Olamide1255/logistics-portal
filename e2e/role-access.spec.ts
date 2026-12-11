@@ -125,6 +125,8 @@ test('Platform Admin stays in the platform console and cannot enter tenant scree
   await expect(page).toHaveURL(/\/platform(?:$|[/?#])/);
   await expect(page.getByRole('heading', { name: 'SaaS Dashboard' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'SaaS Dashboard' })).toBeVisible();
+  await expect(page.locator('#onboard-company')).toBeVisible();
+  await expect(page.locator('#tenant-companies')).toBeVisible();
 
   await page.goto('/dashboard/shipments');
   await expect(page).toHaveURL(/\/platform(?:$|[/?#])/);
