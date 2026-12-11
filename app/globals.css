@@ -16,7 +16,6 @@ html {
 body {
   min-width: 320px;
   margin: 0;
-  overflow-x: clip;
   background-color: #f8fafc;
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
