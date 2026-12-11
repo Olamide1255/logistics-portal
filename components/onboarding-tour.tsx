@@ -187,10 +187,10 @@ const platformSteps: TourStep[] = [
     target: '[data-tour="platform-companies"]',
   },
   {
-    title: 'Understand company deletion',
-    description: 'Company deletion is a separate, destructive lifecycle action. The current Platform Admin screen does not yet expose a delete control, so do not treat suspension as deletion or assume a company has been permanently removed. Deletion must be implemented with explicit confirmation and safe handling of linked tenant data before it is offered.',
+    title: 'Permanently delete a company',
+    description: 'Use the delete action only when a tenant must be permanently removed. LogiFlow requires you to type the exact company name before proceeding. This removes the tenant, its employee profiles, shipments, clients, payment records, operational history, notifications, audit records, stored files and employee sign-in accounts. This cannot be undone; export any records that must be retained first. If file or account cleanup is interrupted, use the deletion follow-up panel to retry it.',
     href: '/platform',
-    target: '[data-tour="platform-companies"]',
+    target: 'button[aria-label^="Delete company"]',
   },
 ];
 
