@@ -24,6 +24,25 @@ test('company deletion endpoint rejects unauthenticated requests', async ({ requ
 });
 
 
+
+test('platform company deletion endpoints reject unauthenticated requests', async ({ request }) => {
+  const getResponse = await request.get('/api/platform/company');
+  expect(getResponse.status()).toBe(401);
+
+  const deleteResponse = await request.delete('/api/platform/company', {
+    data: {
+      companyId: TEST_COMPANY_ID,
+      confirmationName: 'Unauthorized test company',
+    },
+  });
+  expect(deleteResponse.status()).toBe(401);
+
+  const retryResponse = await request.post('/api/platform/company', {
+    data: { action: 'retry_cleanup', jobId: TEST_COMPANY_ID },
+  });
+  expect(retryResponse.status()).toBe(401);
+});
+
 test('public tracking logo endpoint rejects malformed tracking tokens', async ({ request }) => {
   const response = await request.get('/api/track/not-a-valid-token/logo');
 
