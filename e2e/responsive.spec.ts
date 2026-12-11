@@ -42,6 +42,7 @@ async function signIn(page: import('@playwright/test').Page, email: string, pass
 
 test('authenticated tenant workspace stays within mobile and tablet viewport widths', async ({ page }) => {
   test.skip(!tenantEmail || !tenantPassword, 'Dedicated staging tenant credentials are not configured.');
+  await page.addInitScript(() => localStorage.setItem('logiflow-cookie-consent', 'rejected'));
   await signIn(page, tenantEmail!, tenantPassword!);
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
