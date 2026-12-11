@@ -89,7 +89,7 @@ export function AnalyticsConsent() {
           </div>
         </section>
       ) : (
-        <button type="button" onClick={() => { setShowBanner(true); setSettingsOpen(true); }} className="fixed bottom-3 left-3 z-[60] rounded-full border border-slate-200 bg-white/95 px-3 py-2 text-[11px] font-semibold text-slate-600 shadow-md backdrop-blur hover:bg-slate-50">Privacy settings</button>
+        <button type="button" onClick={() => { setShowBanner(true); setSettingsOpen(true); }} aria-label="Open privacy settings" data-testid="privacy-settings-trigger" className="fixed bottom-3 right-3 z-[35] rounded-full border border-slate-200 bg-white/95 px-3 py-2 text-[11px] font-semibold text-slate-600 shadow-md backdrop-blur hover:bg-slate-50">Privacy settings</button>
       )}
     </>
   );
