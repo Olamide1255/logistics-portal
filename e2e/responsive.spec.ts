@@ -84,6 +84,12 @@ test('authenticated platform console stays within mobile and tablet viewport wid
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/platform');
     await expect(page.getByRole('heading', { name: 'SaaS Dashboard' })).toBeVisible();
+    await expect(page.locator('#onboard-company')).toBeVisible();
+    await expect(page.locator('#tenant-companies')).toBeVisible();
+    await expect(page.locator('#tenant-companies table')).toBeVisible();
+    const onboardBounds = await page.locator('#onboard-company').boundingBox();
+    expect(onboardBounds, 'Company onboarding form should be rendered').not.toBeNull();
+    expect(onboardBounds!.width).toBeGreaterThan(0);
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
       document: document.documentElement.scrollWidth,
@@ -91,6 +97,18 @@ test('authenticated platform console stays within mobile and tablet viewport wid
     }));
     expect(dimensions.document, `/platform overflows at ${width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(dimensions.viewport + 1);
     expect(dimensions.body).toBeLessThanOrEqual(dimensions.viewport + 1);
+    const companyTableViewport = page.locator('#tenant-companies .overflow-x-auto');
+    await expect(companyTableViewport).toBeVisible();
+    const tableMetrics = await companyTableViewport.evaluate((element) => ({ client: element.clientWidth, scroll: element.scrollWidth }));
+    expect(tableMetrics.client).toBeGreaterThan(0);
+    // Dense tenant data may scroll inside its own table viewport, never the page.
+    expect(tableMetrics.scroll).toBeGreaterThanOrEqual(tableMetrics.client);
+    for (const field of ['#company-name', '#admin-email']) {
+      const bounds = await page.locator(field).boundingBox();
+      expect(bounds, `Onboarding field ${field} should be visible at ${width}px`).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width + 1);
+    }
     if (width < 1024) {
       const menu = page.getByRole('button', { name: 'Open navigation' });
       await expect(menu).toBeVisible();
