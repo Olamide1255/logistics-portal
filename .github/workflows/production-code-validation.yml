@@ -1,0 +1,36 @@
+name: Production fix code validation
+
+on:
+  push:
+    branches: [fix/production-role-audit]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://build-only.invalid.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: build-only-placeholder
+      NEXT_PUBLIC_SITE_URL: https://logistics-portal-ten.vercel.app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: TypeScript validation
+        run: npx tsc --noEmit
+      - name: Validate role audit test discovery
+        run: npx playwright test --list e2e/role-access.spec.ts
+      - name: Production build
+        run: npm run build
