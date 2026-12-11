@@ -41,7 +41,7 @@ export default function AuditLogs() {
       return;
     }
 
-    if (profile.role !== 'Super Admin' && !profile.is_platform_admin) {
+    if (profile.role !== 'Super Admin' || profile.is_platform_admin === true || !profile.company_id) {
       setIsAuthorized(false);
       setLoading(false);
       return;
