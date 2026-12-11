@@ -87,16 +87,21 @@ for (const account of accounts) {
       await expect(page).toHaveURL(/\/dashboard\/employees$/);
       await expect(page.getByRole('heading', { name: 'Employee Management' })).toBeVisible();
       await page.goto('/dashboard/settings');
+      await expect(page.getByText(/Access Denied/i)).toHaveCount(0);
       await expect(page.getByText(/Company Settings/i).first()).toBeVisible();
+      await page.goto('/dashboard/reports');
+      await expect(page.getByRole('heading', { name: 'Reports centre' })).toBeVisible();
+      await page.goto('/dashboard/clients');
+      await expect(page.getByRole('heading', { name: 'Client Reports' })).toBeVisible();
       await page.goto('/dashboard/audit-logs');
       await expect(page.getByRole('heading', { name: 'Company Audit History' })).toBeVisible();
     }
 
     if (account.role === 'Finance') {
       await page.goto('/dashboard/reports');
-      await expect(page.getByRole('heading', { name: /operations reports/i })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Reports centre' })).toBeVisible();
       await page.goto('/dashboard/clients');
-      await expect(page.getByRole('heading', { name: /clients/i }).first()).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Client Reports' }).first()).toBeVisible();
     }
 
     if (account.role === 'Customer Service' || account.role === 'Freight') {
