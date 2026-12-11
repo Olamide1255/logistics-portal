@@ -1,4 +1,4 @@
-﻿import type { Metadata, Viewport } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import Script from "next/script";
 import { Suspense } from "react";
@@ -40,12 +40,19 @@ export const metadata: Metadata = {
     googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 },
   },
 };
-export const viewport: Viewport = { themeColor: "#4f46e5" };
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#4f46e5",
+};
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en"><body className={inter.className}>{children}
     <Suspense fallback={null}><AnalyticsConsent /></Suspense>
- {process.env.VERCEL_ENV === "production" && <Script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" strategy="afterInteractive" />}
- {process.env.VERCEL_ENV === "production" && <Script id="onesignal-init" strategy="afterInteractive">{`
+    {process.env.VERCEL_ENV === "production" && <Script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" strategy="afterInteractive" />}
+    {process.env.VERCEL_ENV === "production" && <Script id="onesignal-init" strategy="afterInteractive">{`
       if (window.location.origin === "https://logistics-portal-ten.vercel.app") {
         window.OneSignalDeferred = window.OneSignalDeferred || [];
         OneSignalDeferred.push(async function(OneSignal) {
