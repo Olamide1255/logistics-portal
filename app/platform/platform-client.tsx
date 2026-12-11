@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ShieldCheck, Plus, Building2, Loader2, Ban, CheckCircle, Package, Users, RefreshCw, Mail } from 'lucide-react';
 import { toast } from 'sonner';
+import OnboardingTour from '@/components/onboarding-tour';
 
 type Company = {
   id: string;
@@ -23,6 +24,7 @@ type Company = {
 
 export default function PlatformAdmin() {
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [userId, setUserId] = useState('');
   const [stats, setStats] = useState({
     totalCompanies: 0, activeCompanies: 0, suspendedCompanies: 0,
     totalUsers: 0, totalShipments: 0, activeShipments: 0,
@@ -44,6 +46,7 @@ export default function PlatformAdmin() {
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError) throw userError;
       if (!user) { setIsAuthorized(false); return; }
+      setUserId(user.id);
 
       const { data: profile, error: profileError } = await supabase.from('profiles').select('is_platform_admin').eq('id', user.id).single();
       if (profileError) throw profileError;
@@ -217,7 +220,8 @@ export default function PlatformAdmin() {
 
   return <div className="space-y-7">
     <div id="overview" className="scroll-mt-24 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div><div className="mb-2 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700"><ShieldCheck size={14} /> GLOBAL PLATFORM CONTROL</div><h1 className="text-3xl font-extrabold tracking-tight text-slate-950">SaaS Dashboard</h1><p className="mt-2 text-sm text-slate-500">Manage tenant companies, monitor platform usage and control access.</p></div>
+      <div><div className="mb-2 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700"><ShieldCheck size={14} /> GLOBAL PLATFORM CONTROL</div><h1 data-tour="platform-overview" className="text-3xl font-extrabold tracking-tight text-slate-950">SaaS Dashboard</h1><p className="mt-2 text-sm text-slate-500">Manage tenant companies, monitor platform usage and control access.</p></div>
+      <OnboardingTour userId={userId} role="Platform Admin" isPlatformAdmin />
       <button type="button" onClick={() => void fetchPlatformData(true)} disabled={refreshing} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60">{refreshing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}{refreshing ? 'Refreshing…' : 'Refresh data'}</button>
     </div>
 
@@ -237,7 +241,7 @@ export default function PlatformAdmin() {
         </form>
       </section>
 
-      <section id="tenant-companies" className="scroll-mt-24 min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <section id="tenant-companies" data-tour="platform-companies" className="scroll-mt-24 min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6"><div><h2 className="font-bold text-slate-950">Tenant companies</h2><p className="mt-0.5 text-xs text-slate-500">Manage subscription and account status</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">{companies.length} total</span></div>
         {companies.length === 0 ? <div className="p-10 text-center"><Building2 size={28} className="mx-auto text-slate-300" /><p className="mt-3 text-sm font-semibold text-slate-700">No tenant companies yet</p><p className="mt-1 text-xs text-slate-500">New companies will appear here after onboarding.</p></div> :
         <div className="overflow-x-auto"><table className="min-w-full divide-y divide-slate-100">
