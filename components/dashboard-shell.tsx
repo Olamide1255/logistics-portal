@@ -727,7 +727,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
   }
 
   return (
-    <div className="flex h-screen h-dvh overflow-hidden bg-slate-50 font-sans">
+    <div className="flex h-screen h-dvh min-w-0 overflow-hidden bg-slate-50 font-sans">
       <Toaster
         position="top-right"
         richColors
@@ -747,7 +747,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
       <aside
         id="dashboard-sidebar"
         aria-label="Workspace navigation"
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-white border-r border-slate-200/60 flex flex-col transform transition-transform duration-300 ease-in-out ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 shrink-0 bg-white border-r border-slate-200/60 flex flex-col transform transition-transform duration-300 ease-in-out ${
           isSidebarOpen
             ? 'translate-x-0'
             : '-translate-x-full'
@@ -977,7 +977,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
         </div>
       </aside>
 
-      <div className="flex h-screen h-dvh min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex h-screen h-dvh min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <header className="bg-white/70 backdrop-blur-xl border-b border-slate-200/60 p-4 sticky top-0 z-30 flex items-center justify-between">
           <button
             type="button"
@@ -1102,8 +1102,8 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
           </div>
         </header>
 
-        <main className="min-h-0 flex-1 overflow-y-auto p-4 md:p-8">
-          <div className="max-w-7xl mx-auto">
+        <main className="min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto p-4 md:p-8">
+          <div className="mx-auto w-full min-w-0 max-w-7xl">
             {children}
           </div>
         </main>
