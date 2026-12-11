@@ -37,6 +37,7 @@ function getAdminClient() {
 export async function POST(req: Request) {
   let admin: ReturnType<typeof getAdminClient> | null = null;
   let targetCompanyId = '';
+  let platformAdminCompanyId = '';
   let email = '';
 
   try {
@@ -103,6 +104,7 @@ export async function POST(req: Request) {
         );
       }
       targetCompanyId = requestedCompanyId;
+      platformAdminCompanyId = targetCompanyId;
     } else {
       if (!isCompanyAdmin) {
         return NextResponse.json(
@@ -167,6 +169,16 @@ export async function POST(req: Request) {
       );
     }
 
+    const markPlatformInviteSent = async () => {
+      if (!platformAdminCompanyId) return;
+      const { error: statusError } = await admin!.from('companies').update({
+        admin_invite_status: 'sent',
+        admin_invite_error: null,
+        admin_invited_at: new Date().toISOString(),
+      }).eq('id', platformAdminCompanyId);
+      if (statusError) console.error('Unable to record company administrator invitation status:', statusError);
+    };
+
     const [userLimit, ipLimit] = await Promise.all([
       rateLimit('invite:user:' + caller.id, 10, 60 * 60 * 1000),
       rateLimit('invite:ip:' + getClientIP(req), 30, 60 * 60 * 1000),
@@ -200,6 +212,7 @@ export async function POST(req: Request) {
         if (existingProfile.company_id !== targetCompanyId || existingProfile.role !== requestedRole) {
           throw new Error('This email is already associated with another account. Contact platform support.');
         }
+        await markPlatformInviteSent();
         return NextResponse.json({ success: true, alreadyOnboarded: true });
       }
 
@@ -236,10 +249,18 @@ export async function POST(req: Request) {
       throw new Error('The invitation email was initiated, but the company profile could not be completed. Retry the invitation.');
     }
 
+    await markPlatformInviteSent();
     return NextResponse.json({ success: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'An unexpected error occurred while creating the invitation.';
     console.error('Invite API error:', message);
+    if (admin && platformAdminCompanyId) {
+      const { error: statusError } = await admin.from('companies').update({
+        admin_invite_status: 'failed',
+        admin_invite_error: message.slice(0, 1000),
+      }).eq('id', platformAdminCompanyId);
+      if (statusError) console.error('Unable to record failed company administrator invitation:', statusError);
+    }
     return NextResponse.json(
       { error: 'The invitation could not be completed. Please retry or contact platform support.' },
       { status: 500 },
