@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { processQueue } from '@/lib/offlineSync';
+import OnboardingTour from '@/components/onboarding-tour';
 
 type NotificationRecord = {
   id: string;
@@ -800,6 +801,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
           {!isPlatformAdmin && (
             <>
               <Link
+                data-tour="overview"
                 href="/dashboard"
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
                   pathname === '/dashboard'
@@ -815,6 +817,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
                 userRole === 'Super Admin' ||
                 userRole === 'Freight') && (
                 <Link
+                  data-tour="register"
                   href="/dashboard/register"
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
                     pathname === '/dashboard/register'
@@ -828,6 +831,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
               )}
 
               <Link
+                data-tour="my-alerts"
                 href="/dashboard/notification-preferences"
                 className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${
                   pathname.includes('/dashboard/notification-preferences')
@@ -840,6 +844,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
               </Link>
 
               <Link
+                data-tour="shipments"
                 href="/dashboard/shipments"
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
                   pathname.includes('/dashboard/shipments')
@@ -854,6 +859,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
               {(userRole === 'Finance' ||
                 userRole === 'Super Admin') && (
                 <Link
+                  data-tour="reports"
                   href="/dashboard/reports"
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
                     pathname.includes('/dashboard/reports')
@@ -869,6 +875,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
               {(userRole === 'Finance' ||
                 userRole === 'Super Admin') && (
                 <Link
+                  data-tour="clients"
                   href="/dashboard/clients"
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
                     pathname.includes('/dashboard/clients')
@@ -888,6 +895,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
                   </p>
 
                   <Link
+                    data-tour="employees"
                     href="/dashboard/employees"
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
                       pathname.includes('/dashboard/employees')
@@ -900,6 +908,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
                   </Link>
 
                   <Link
+                    data-tour="company-settings"
                     href="/dashboard/settings"
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
                       pathname.includes('/dashboard/settings')
@@ -912,6 +921,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
                   </Link>
 
                   <Link
+                    data-tour="audit-logs"
                     href="/dashboard/audit-logs"
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
                       pathname.includes('/dashboard/audit-logs')
@@ -981,6 +991,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
           </button>
 
           <div className="flex items-center gap-3 ml-auto">
+            <OnboardingTour userId={userId} role={userRole} />
             {!isOnline && (
               <div className="flex items-center gap-2 bg-red-50 text-red-600 px-3 py-1.5 rounded-xl text-sm font-semibold animate-pulse">
                 <WifiOff size={16} />
@@ -1002,6 +1013,7 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
             <div className="relative">
               <button
                 type="button"
+                data-tour="notifications"
                 aria-label="Toggle notifications"
                 aria-expanded={showNotifications}
                 aria-controls="notification-panel"
