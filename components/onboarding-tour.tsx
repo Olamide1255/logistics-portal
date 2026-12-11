@@ -71,6 +71,12 @@ const roleSteps: Record<string, TourStep[]> = {
       target: '[data-tour="audit-logs"]',
     },
     {
+      title: 'Review client records',
+      description: 'Clients provides the company client register and shipment/financial summaries available to company management.',
+      href: '/dashboard/clients',
+      target: '[data-tour="clients"]',
+    },
+    {
       title: 'Review management reports',
       description: 'Use Reports to review shipment performance, delivery activity and financial summaries. Currency totals are kept separate; do not assume an automatic exchange-rate conversion.',
       href: '/dashboard/reports',
@@ -271,20 +277,27 @@ export default function OnboardingTour({
 
       {open && currentStep && (
         <div className="fixed inset-0 z-[90]" aria-live="polite">
-          <div className="absolute inset-0 bg-slate-950/65" />
-          {targetRect && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none fixed rounded-xl border-2 border-indigo-400"
-              style={{
-                top: Math.max(4, targetRect.top - 5),
-                left: Math.max(4, targetRect.left - 5),
-                width: Math.max(12, targetRect.width + 10),
-                height: Math.max(12, targetRect.height + 10),
-                boxShadow: '0 0 0 9999px rgba(2, 6, 23, 0.68), 0 0 0 5px rgba(99, 102, 241, 0.22)',
-                zIndex: 91,
-              }}
-            />
+          {targetRect ? (
+            <>
+              <div className="fixed inset-x-0 top-0 bg-slate-950/65" style={{ height: Math.max(0, targetRect.top - 5), zIndex: 90 }} />
+              <div className="fixed left-0 bg-slate-950/65" style={{ top: Math.max(0, targetRect.top - 5), width: Math.max(0, targetRect.left - 5), height: targetRect.height + 10, zIndex: 90 }} />
+              <div className="fixed right-0 bg-slate-950/65" style={{ top: Math.max(0, targetRect.top - 5), width: Math.max(0, window.innerWidth - targetRect.right - 5), height: targetRect.height + 10, zIndex: 90 }} />
+              <div className="fixed inset-x-0 bottom-0 bg-slate-950/65" style={{ height: Math.max(0, window.innerHeight - targetRect.bottom - 5), zIndex: 90 }} />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none fixed rounded-xl border-2 border-indigo-400"
+                style={{
+                  top: Math.max(0, targetRect.top - 5),
+                  left: Math.max(0, targetRect.left - 5),
+                  width: targetRect.width + 10,
+                  height: targetRect.height + 10,
+                  boxShadow: '0 0 0 5px rgba(99, 102, 241, 0.22)',
+                  zIndex: 91,
+                }}
+              />
+            </>
+          ) : (
+            <div className="absolute inset-0 bg-slate-950/65" />
           )}
 
           <section
