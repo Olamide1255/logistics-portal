@@ -15,7 +15,6 @@ type OnboardingTourProps = {
   userId: string;
   role: string;
   isPlatformAdmin?: boolean;
-  onOpenMobileNavigation?: () => void;
 };
 
 const commonSteps: TourStep[] = [
@@ -175,7 +174,6 @@ export default function OnboardingTour({
   userId,
   role,
   isPlatformAdmin = false,
-  onOpenMobileNavigation,
 }: OnboardingTourProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -209,10 +207,8 @@ export default function OnboardingTour({
     }
 
     if (element.closest('#dashboard-sidebar') && window.innerWidth < 768) {
-      onOpenMobileNavigation?.();
+      document.querySelector<HTMLButtonElement>('[aria-label="Open navigation menu"]')?.click();
     }
-
-    element.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
     const rect = element.getBoundingClientRect();
     setTargetRect(rect);
   }, [open, currentStep, onOpenMobileNavigation]);
