@@ -54,6 +54,18 @@ test('authenticated tenant workspace stays within mobile and tablet viewport wid
     }));
     expect(dimensions.document, `/dashboard/shipments overflows at ${width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(dimensions.viewport + 1);
     expect(dimensions.body).toBeLessThanOrEqual(dimensions.viewport + 1);
+    const privacyTrigger = page.getByTestId('privacy-settings-trigger');
+    if (await privacyTrigger.isVisible()) {
+      const privacyBox = await privacyTrigger.boundingBox();
+      const signOutBox = await page.getByRole('button', { name: /^sign out$/i }).boundingBox();
+      expect(privacyBox).not.toBeNull();
+      expect(signOutBox).not.toBeNull();
+      const overlaps = privacyBox!.x < signOutBox!.x + signOutBox!.width
+        && privacyBox!.x + privacyBox!.width > signOutBox!.x
+        && privacyBox!.y < signOutBox!.y + signOutBox!.height
+        && privacyBox!.y + privacyBox!.height > signOutBox!.y;
+      expect(overlaps, 'Privacy settings must not cover the Sign out control').toBe(false);
+    }
     if (width < 768) {
       const menu = page.getByRole('button', { name: 'Open navigation menu' });
       await expect(menu).toBeVisible();
