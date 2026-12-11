@@ -164,13 +164,31 @@ const roleSteps: Record<string, TourStep[]> = {
 const platformSteps: TourStep[] = [
   {
     title: 'Platform company overview',
-    description: 'This is the platform-level company register and summary. Use it only for platform administration within the permissions assigned to your account.',
+    description: 'Use this platform-level dashboard to monitor tenant companies, workspace users, shipment activity and administrator invitation follow-up across LogiFlow.',
     href: '/platform',
     target: '[data-tour="platform-overview"]',
   },
   {
-    title: 'Company status control',
-    description: 'Your permitted tenant-level action is to suspend or reactivate a company. This control does not grant access to that company’s internal employees, shipments, payments or settings.',
+    title: 'Create a company and invite its administrator',
+    description: 'Use Onboard a company to create a tenant and send its first Super Admin invitation. If delivery fails or remains pending, find the company in the register and retry the invitation. The company record is retained so you do not accidentally create duplicates.',
+    href: '/platform',
+    target: '#onboard-company',
+  },
+  {
+    title: 'Manage subscription tiers',
+    description: 'Choose the appropriate Basic, Pro or Enterprise subscription for each tenant from its Plan selector. Changes apply to that company and should reflect the agreed commercial arrangement.',
+    href: '/platform',
+    target: 'select[aria-label^="Subscription plan"]',
+  },
+  {
+    title: 'Suspend or reactivate a company',
+    description: 'Use the company status action to suspend an active tenant or reactivate a suspended one. Check the company name and current status before changing access.',
+    href: '/platform',
+    target: '[data-tour="platform-companies"]',
+  },
+  {
+    title: 'Understand company deletion',
+    description: 'Company deletion is a separate, destructive lifecycle action. The current Platform Admin screen does not yet expose a delete control, so do not treat suspension as deletion or assume a company has been permanently removed. Deletion must be implemented with explicit confirmation and safe handling of linked tenant data before it is offered.',
     href: '/platform',
     target: '[data-tour="platform-companies"]',
   },
