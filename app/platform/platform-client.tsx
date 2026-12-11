@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { ShieldCheck, Plus, Building2, Loader2, Ban, CheckCircle, Package, Users, RefreshCw, Mail } from 'lucide-react';
+import { ShieldCheck, Plus, Building2, Loader2, Ban, CheckCircle, Package, Users, RefreshCw, Mail, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import OnboardingTour from '@/components/onboarding-tour';
 
@@ -22,6 +22,14 @@ type Company = {
   last_activity_at: string | null;
 };
 
+type CompanyDeletionJob = {
+  id: string;
+  company_name: string;
+  status: string;
+  last_error: string | null;
+  created_at: string;
+};
+
 export default function PlatformAdmin() {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [userId, setUserId] = useState('');
@@ -38,6 +46,11 @@ export default function PlatformAdmin() {
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState('');
   const [updatingCompanyId, setUpdatingCompanyId] = useState<string | null>(null);
+  const [deletingCompany, setDeletingCompany] = useState<Company | null>(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deletionJobs, setDeletionJobs] = useState<CompanyDeletionJob[]>([]);
+  const [retryingDeletionJobId, setRetryingDeletionJobId] = useState<string | null>(null);
 
   const fetchPlatformData = useCallback(async (showRefresh = false) => {
     if (showRefresh) setRefreshing(true);
@@ -68,6 +81,17 @@ export default function PlatformAdmin() {
         failedInvites: Number(summary.failed_admin_invites || 0),
         pendingInvites: Number(summary.pending_admin_invites || 0),
       });
+
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) {
+        const deletionResponse = await fetch('/api/platform/company', {
+          headers: { Authorization: 'Bearer ' + session.access_token },
+        });
+        if (deletionResponse.ok) {
+          const deletionData = await deletionResponse.json();
+          setDeletionJobs(Array.isArray(deletionData.jobs) ? deletionData.jobs : []);
+        }
+      }
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : 'Unable to load platform data.');
     } finally {
@@ -208,6 +232,81 @@ export default function PlatformAdmin() {
     }
   };
 
+  const confirmCompanyDeletion = async () => {
+    if (!deletingCompany || isDeleting) return;
+    if (deleteConfirmation.trim() !== deletingCompany.name) {
+      toast.error('Enter the exact company name to confirm deletion.');
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error('Your session has expired. Please sign in again.');
+
+      const response = await fetch('/api/platform/company', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + session.access_token,
+        },
+        body: JSON.stringify({
+          companyId: deletingCompany.id,
+          confirmationName: deleteConfirmation.trim(),
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok && response.status !== 202) {
+        throw new Error(result.error || 'Unable to delete this company.');
+      }
+
+      setCompanies(current => current.filter(company => company.id !== deletingCompany.id));
+      if (result.cleanupPending && result.jobId) {
+        toast.warning('Company deleted. Some files or sign-in accounts still need cleanup; retry is available below.');
+      } else {
+        toast.success('Company and its tenant data were permanently deleted.');
+      }
+      setDeletingCompany(null);
+      setDeleteConfirmation('');
+      await fetchPlatformData(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Company deletion failed.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const retryCompanyDeletionCleanup = async (jobId: string) => {
+    if (retryingDeletionJobId) return;
+    setRetryingDeletionJobId(jobId);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error('Your session has expired. Please sign in again.');
+      const response = await fetch('/api/platform/company', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + session.access_token,
+        },
+        body: JSON.stringify({ action: 'retry_cleanup', jobId }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok && response.status !== 202) {
+        throw new Error(result.error || 'Unable to retry deletion cleanup.');
+      }
+      if (result.cleanupPending) {
+        toast.warning(result.error || 'Some cleanup tasks remain. You can retry again shortly.');
+      } else {
+        toast.success('Company deletion cleanup completed.');
+      }
+      await fetchPlatformData(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Unable to retry company cleanup.');
+    } finally {
+      setRetryingDeletionJobId(null);
+    }
+  };
+
   if (loading) return <div className="flex min-h-[55vh] items-center justify-center"><div className="flex flex-col items-center gap-3"><Loader2 size={30} className="animate-spin text-indigo-600" /><p className="text-sm font-semibold text-slate-600">Loading platform workspace…</p><p className="text-xs text-slate-400">Retrieving tenant and usage information</p></div></div>;
   if (!isAuthorized) return <div className="mx-auto flex min-h-[50vh] max-w-lg flex-col items-center justify-center rounded-2xl border border-red-100 bg-white p-10 text-center shadow-sm"><ShieldCheck size={34} className="text-red-500" /><h1 className="mt-4 text-xl font-bold text-slate-900">Access denied</h1><p className="mt-2 text-sm text-slate-500">This workspace is restricted to the global Platform Administrator.</p></div>;
 
@@ -228,6 +327,14 @@ export default function PlatformAdmin() {
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {statCards.map(({ label, value, detail, icon: Icon, color }) => <div key={label} className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6"><div className={`rounded-xl p-3.5 ${color}`}><Icon size={25} /></div><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-slate-500">{label}</p><p className="mt-1 text-3xl font-extrabold tabular-nums text-slate-950">{value.toLocaleString()}</p><p className="mt-1 text-[11px] text-slate-400">{detail}</p></div></div>)}
     </div>
+
+    {deletionJobs.length > 0 && <section aria-labelledby="deletion-cleanup-heading" className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
+      <div className="mb-3"><h2 id="deletion-cleanup-heading" className="text-sm font-bold text-amber-950">Company deletion follow-up</h2><p className="mt-1 text-xs text-amber-800">Tenant records have been deleted. The items below need a retry to finish removing related storage files or sign-in accounts.</p></div>
+      <div className="space-y-3">{deletionJobs.map(job => <div key={job.id} className="flex flex-col justify-between gap-3 rounded-xl border border-amber-200 bg-white p-4 sm:flex-row sm:items-center">
+        <div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{job.company_name}</p><p className="mt-1 text-xs text-slate-500">Cleanup status: {job.status}</p>{job.last_error && <p className="mt-1 break-words text-xs text-red-600">{job.last_error}</p>}</div>
+        <button type="button" onClick={() => void retryCompanyDeletionCleanup(job.id)} disabled={Boolean(retryingDeletionJobId)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-amber-300 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50">{retryingDeletionJobId === job.id ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}Retry cleanup</button>
+      </div>)}</div>
+    </section>}
 
     <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
       <section id="onboard-company" className="scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
@@ -255,11 +362,25 @@ export default function PlatformAdmin() {
               <td className="whitespace-nowrap px-5 py-4"><span className="text-xs font-medium text-slate-600">{company.last_activity_at ? new Date(company.last_activity_at).toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos' }) : 'No activity yet'}</span></td>
               <td className="whitespace-nowrap px-5 py-4"><div className="relative"><select aria-label={`Subscription plan for ${company.name}`} value={company.subscription_tier || 'Basic'} disabled={Boolean(updatingCompanyId)} onChange={e => void changeTier(company.id, e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 pr-7 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-500 disabled:opacity-50"><option value="Basic">Basic</option><option value="Pro">Pro</option><option value="Enterprise">Enterprise</option></select>{busy && <Loader2 size={13} className="absolute -right-5 top-2 animate-spin text-indigo-600" />}</div></td>
               <td className="whitespace-nowrap px-5 py-4"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${company.status === 'Active' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}><span className={`h-1.5 w-1.5 rounded-full ${company.status === 'Active' ? 'bg-emerald-500' : 'bg-red-500'}`} />{company.status}</span></td>
-              <td className="whitespace-nowrap px-5 py-4 text-right"><div className="flex items-center justify-end gap-1">{(company.admin_invite_status === 'failed' || company.admin_invite_status === 'pending') && company.admin_invite_email && <button type="button" disabled={Boolean(updatingCompanyId)} onClick={() => void retryAdminInvite(company)} title="Retry administrator invitation" aria-label={'Retry administrator invitation for ' + company.name} className="inline-flex items-center justify-center rounded-lg p-2 text-indigo-600 transition hover:bg-indigo-50 disabled:cursor-wait disabled:opacity-40">{busy ? <Loader2 size={17} className="animate-spin" /> : <Mail size={17} />}</button>}<button type="button" disabled={Boolean(updatingCompanyId)} onClick={() => void toggleCompanyStatus(company.id, company.status)} title={company.status === 'Active' ? 'Suspend company' : 'Reactivate company'} aria-label={company.status === 'Active' ? `Suspend ${company.name}` : `Reactivate ${company.name}`} className={`inline-flex items-center justify-center rounded-lg p-2 transition disabled:cursor-wait disabled:opacity-40 ${company.status === 'Active' ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'}`}>{busy ? <Loader2 size={18} className="animate-spin" /> : company.status === 'Active' ? <Ban size={18} /> : <CheckCircle size={18} />}</button></div></td>
+              <td className="whitespace-nowrap px-5 py-4 text-right"><div className="flex items-center justify-end gap-1">{(company.admin_invite_status === 'failed' || company.admin_invite_status === 'pending') && company.admin_invite_email && <button type="button" disabled={Boolean(updatingCompanyId)} onClick={() => void retryAdminInvite(company)} title="Retry administrator invitation" aria-label={'Retry administrator invitation for ' + company.name} className="inline-flex items-center justify-center rounded-lg p-2 text-indigo-600 transition hover:bg-indigo-50 disabled:cursor-wait disabled:opacity-40">{busy ? <Loader2 size={17} className="animate-spin" /> : <Mail size={17} />}</button>}<button type="button" disabled={Boolean(updatingCompanyId)} onClick={() => void toggleCompanyStatus(company.id, company.status)} title={company.status === 'Active' ? 'Suspend company' : 'Reactivate company'} aria-label={company.status === 'Active' ? `Suspend ${company.name}` : `Reactivate ${company.name}`} className={`inline-flex items-center justify-center rounded-lg p-2 transition disabled:cursor-wait disabled:opacity-40 ${company.status === 'Active' ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'}`}>{busy ? <Loader2 size={18} className="animate-spin" /> : company.status === 'Active' ? <Ban size={18} /> : <CheckCircle size={18} />}</button><button type="button" disabled={Boolean(updatingCompanyId) || isDeleting} onClick={() => { setDeletingCompany(company); setDeleteConfirmation(''); }} title="Permanently delete company" aria-label={'Delete company ' + company.name} className="inline-flex items-center justify-center rounded-lg p-2 text-red-600 transition hover:bg-red-50 disabled:cursor-wait disabled:opacity-40"><Trash2 size={18} /></button></div></td>
             </tr>;
           })}</tbody>
         </table></div>}
       </section>
     </div>
+
+    {deletingCompany && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4" role="presentation">
+      <section role="dialog" aria-modal="true" aria-labelledby="delete-company-title" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="flex items-start gap-3"><div className="rounded-xl bg-red-50 p-3 text-red-600"><Trash2 size={22} /></div><div><h2 id="delete-company-title" className="text-lg font-bold text-slate-950">Permanently delete {deletingCompany.name}?</h2><p className="mt-2 text-sm leading-6 text-slate-600">This permanently removes the company and its tenant records, including employee profiles, shipments, clients, payments, shipment history, comments, notifications and company audit records. Its stored files and employee sign-in accounts will also be removed.</p></div></div>
+        <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs leading-5 text-red-800"><strong>This cannot be undone.</strong> Export anything that must be retained before continuing. Suspending the company is the reversible alternative.</p>
+        <label htmlFor="delete-company-confirmation" className="mt-5 block text-xs font-bold uppercase tracking-wide text-slate-600">Type {deletingCompany.name} to confirm</label>
+        <input id="delete-company-confirmation" autoFocus value={deleteConfirmation} onChange={event => setDeleteConfirmation(event.target.value)} disabled={isDeleting} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm text-slate-900 outline-none focus:border-red-500 focus:ring-4 focus:ring-red-500/10 disabled:opacity-60" placeholder={deletingCompany.name} />
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={() => { setDeletingCompany(null); setDeleteConfirmation(''); }} disabled={isDeleting} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
+          <button type="button" onClick={() => void confirmCompanyDeletion()} disabled={isDeleting || deleteConfirmation.trim() !== deletingCompany.name} className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40">{isDeleting ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}Permanently delete company</button>
+        </div>
+      </section>
+    </div>}
+
   </div>;
 }
