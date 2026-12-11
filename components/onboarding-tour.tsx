@@ -212,12 +212,17 @@ export default function OnboardingTour({
       return;
     }
 
-    if (element.closest('#dashboard-sidebar') && window.innerWidth < 768) {
+    const sidebar = element.closest<HTMLElement>('#dashboard-sidebar');
+    if (sidebar && window.innerWidth < 768 && !sidebar.classList.contains('translate-x-0')) {
       document.querySelector<HTMLButtonElement>('[aria-label="Open navigation menu"]')?.click();
+      window.requestAnimationFrame(() => {
+        const refreshed = document.querySelector(currentStep.target);
+        if (refreshed) setTargetRect(refreshed.getBoundingClientRect());
+      });
+      return;
     }
-    const rect = element.getBoundingClientRect();
-    setTargetRect(rect);
-  }, [open, currentStep, onOpenMobileNavigation]);
+    setTargetRect(element.getBoundingClientRect());
+  }, [open, currentStep]);
 
   useEffect(() => {
     if (!open || !currentStep) return;
@@ -246,14 +251,25 @@ export default function OnboardingTour({
 
   useEffect(() => {
     if (!open) return;
+    document.getElementById('logiflow-tour-title')?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') finish();
-      if (event.key === 'ArrowRight' && stepIndex < steps.length - 1) goToStep(stepIndex + 1);
-      if (event.key === 'ArrowLeft' && stepIndex > 0) goToStep(stepIndex - 1);
+      if (event.key === 'ArrowRight' && stepIndex < steps.length - 1) {
+        const next = stepIndex + 1;
+        window.sessionStorage.setItem(progressKey, String(next));
+        setTargetRect(null);
+        setStepIndex(next);
+      }
+      if (event.key === 'ArrowLeft' && stepIndex > 0) {
+        const previous = stepIndex - 1;
+        window.sessionStorage.setItem(progressKey, String(previous));
+        setTargetRect(null);
+        setStepIndex(previous);
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, stepIndex, steps.length, finish]);
+  }, [open, stepIndex, steps.length, finish, progressKey]);
 
   const skip = useCallback(() => finish(), [finish]);
 
