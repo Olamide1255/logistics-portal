@@ -222,7 +222,11 @@ async function runCompanyDeletionCleanup(
   }
 
   const failure = failures.length ? failures.join(' ') : null;
-  const { error: finishError } = await admin.rpc('finish_company_deletion', {
+  const rpc = admin.rpc as unknown as (
+    functionName: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: { message: string } | null }>;
+  const { error: finishError } = await rpc('finish_company_deletion', {
     p_job_id: job.id,
     p_error: failure,
   });
@@ -297,7 +301,7 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: 'The company could not be deleted. No cleanup was started.' }, { status: 500 });
   }
 
-  const cleanup = await runCompanyDeletionCleanup(auth.admin, job as CompanyDeletionJob);
+  const cleanup = await runCompanyDeletionCleanup(auth.admin as unknown as ReturnType<typeof createClient>, job as CompanyDeletionJob);
   if (!cleanup.completed) {
     return NextResponse.json({
       success: true,
