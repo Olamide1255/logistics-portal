@@ -113,6 +113,13 @@ for (const account of accounts) {
       await page.goto('/dashboard/register');
       await expect(page.getByRole('heading', { name: 'Access Denied' })).toBeVisible();
     }
+
+    if (!['Finance', 'Super Admin'].includes(account.role)) {
+      await page.goto('/dashboard/reports');
+      await expect(page.getByRole('heading', { name: 'Access restricted' })).toBeVisible();
+      await page.goto('/dashboard/clients');
+      await expect(page.getByRole('heading', { name: 'Access restricted' })).toBeVisible();
+    }
   });
 }
 
