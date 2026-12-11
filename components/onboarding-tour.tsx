@@ -244,6 +244,17 @@ export default function OnboardingTour({
     setTargetRect(null);
   }, [storageKey, progressKey]);
 
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') finish();
+      if (event.key === 'ArrowRight' && stepIndex < steps.length - 1) goToStep(stepIndex + 1);
+      if (event.key === 'ArrowLeft' && stepIndex > 0) goToStep(stepIndex - 1);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, stepIndex, steps.length, finish]);
+
   const skip = useCallback(() => finish(), [finish]);
 
   const goToStep = (nextIndex: number) => {
@@ -311,7 +322,7 @@ export default function OnboardingTour({
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">
                   {isPlatformAdmin ? 'Platform Admin guide' : `${role} guide`}
                 </p>
-                <h2 id="logiflow-tour-title" className="mt-1 text-xl font-extrabold tracking-tight text-slate-950">
+                <h2 id="logiflow-tour-title" tabIndex={-1} className="mt-1 text-xl font-extrabold tracking-tight text-slate-950">
                   {currentStep.title}
                 </h2>
               </div>
