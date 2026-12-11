@@ -352,7 +352,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'This cleanup job is not available for retry yet.' }, { status: 409 });
   }
 
-  const cleanup = await runCompanyDeletionCleanup(auth.admin, job as CompanyDeletionJob);
+  const cleanup = await runCompanyDeletionCleanup(auth.admin as unknown as ReturnType<typeof createClient>, job as CompanyDeletionJob);
   if (!cleanup.completed) {
     return NextResponse.json({ success: false, cleanupPending: true, jobId, error: cleanup.error }, { status: 202 });
   }
