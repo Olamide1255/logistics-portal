@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const widths = [320, 360, 390, 430, 768, 1024, 1280, 1440];
+const widths = [320, 360, 390, 430, 768, 1024, 1280, 1440, 1600];
 
 for (const path of ['/login', '/signup', '/forgot-password']) {
   test(`${path} fits common device widths without page-level horizontal scrolling`, async ({ page }) => {
