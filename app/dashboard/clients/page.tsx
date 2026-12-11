@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { exportToCSV } from '@/lib/export';
 import {
   Users, Edit, Trash2, Save, X, Download, Search,
-  ChevronLeft, ChevronRight, Loader2, FileSpreadsheet,
+  ChevronLeft, ChevronRight, Loader2, FileSpreadsheet, ShieldAlert,
 } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
 
@@ -50,6 +50,7 @@ export default function ClientReports() {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
@@ -63,7 +64,13 @@ export default function ClientReports() {
 
     const loadProfile = async () => {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user) return;
+      if (authError || !user) {
+        if (active) {
+          setIsAuthorized(false);
+          setLoading(false);
+        }
+        return;
+      }
 
       const { data: profile, error } = await supabase
         .from('profiles')
@@ -72,11 +79,18 @@ export default function ClientReports() {
         .single();
 
       if (!active) return;
-      if (error) {
+      if (error || !profile) {
         toast.error('Unable to verify your account permissions.');
+        setIsAuthorized(false);
+        setLoading(false);
         return;
       }
-      setIsSuperAdmin(profile?.role === 'Super Admin' && profile?.is_platform_admin !== true);
+
+      const isTenantSuperAdmin = profile.role === 'Super Admin' && profile.is_platform_admin !== true;
+      const allowed = profile.is_platform_admin !== true && ['Finance', 'Super Admin'].includes(profile.role);
+      setIsSuperAdmin(isTenantSuperAdmin);
+      setIsAuthorized(allowed);
+      if (!allowed) setLoading(false);
     };
 
     void loadProfile();
@@ -117,8 +131,12 @@ export default function ClientReports() {
   }, [page, search]);
 
   useEffect(() => {
-    void fetchClients();
-  }, [fetchClients]);
+    if (isAuthorized) {
+      void fetchClients();
+    } else if (isAuthorized === false) {
+      setLoading(false);
+    }
+  }, [fetchClients, isAuthorized]);
 
   const handleExportCSV = async () => {
     if (totalCount === 0) return toast.error('No clients match the current search.');
@@ -212,6 +230,20 @@ export default function ClientReports() {
   const pageCount = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const firstRow = totalCount === 0 ? 0 : page * PAGE_SIZE + 1;
   const lastRow = Math.min((page + 1) * PAGE_SIZE, totalCount);
+
+  if (isAuthorized === null) {
+    return <div className="flex min-h-[40vh] items-center justify-center text-sm font-medium text-slate-500" role="status">Verifying client report access…</div>;
+  }
+
+  if (!isAuthorized) {
+    return (
+      <div className="mx-auto flex min-h-[50vh] max-w-xl flex-col items-center justify-center px-4 text-center">
+        <div className="mb-4 rounded-2xl bg-rose-50 p-4 text-rose-600"><ShieldAlert size={30} /></div>
+        <h1 className="text-xl font-bold text-slate-900">Access restricted</h1>
+        <p className="mt-2 text-sm text-slate-500">Client financial reports are available only to Finance and your company Super Admin.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
