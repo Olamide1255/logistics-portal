@@ -46,6 +46,15 @@ test('authenticated tenant workspace stays within mobile and tablet viewport wid
   await signIn(page, tenantEmail!, tenantPassword!);
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
+    await page.goto('/dashboard');
+    await expect(page.locator('main')).toBeVisible();
+    const dashboardDimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+    }));
+    expect(dashboardDimensions.document, `/dashboard overflows at ${width}px: ${JSON.stringify(dashboardDimensions)}`).toBeLessThanOrEqual(dashboardDimensions.viewport + 1);
+    expect(dashboardDimensions.body).toBeLessThanOrEqual(dashboardDimensions.viewport + 1);
     await page.goto('/dashboard/shipments');
     await expect(page.getByRole('heading', { name: 'All Shipments' })).toBeVisible();
     const dimensions = await page.evaluate(() => ({
