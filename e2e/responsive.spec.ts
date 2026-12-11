@@ -64,6 +64,15 @@ test('authenticated tenant workspace stays within mobile and tablet viewport wid
     }));
     expect(dimensions.document, `/dashboard/shipments overflows at ${width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(dimensions.viewport + 1);
     expect(dimensions.body).toBeLessThanOrEqual(dimensions.viewport + 1);
+    await page.goto('/dashboard/register');
+    await expect(page.getByRole('heading', { name: 'Register New Shipment' })).toBeVisible();
+    for (const field of ['#shipment-awb', '#shipment-client', '#shipment-origin', '#shipment-destination']) {
+      const bounds = await page.locator(field).boundingBox();
+      expect(bounds, `Shipment form field ${field} should be visible at ${width}px`).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width + 1);
+    }
+    await page.goto('/dashboard/shipments');
     const privacyTrigger = page.getByTestId('privacy-settings-trigger');
     if (await privacyTrigger.isVisible()) {
       const privacyBox = await privacyTrigger.boundingBox();
