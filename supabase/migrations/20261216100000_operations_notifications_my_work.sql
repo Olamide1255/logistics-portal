@@ -71,6 +71,41 @@ create table if not exists public.notification_events (
   processed_at timestamptz
 );
 alter table public.notifications add column if not exists event_id uuid references public.notification_events(id) on delete set null;
+alter table public.notifications add column if not exists push_delivery_enabled boolean not null default true;
+
+-- Existing notification producers retain push delivery by default. The policy engine can opt out per event.
+create or replace function private.notify_on_notification_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, private, vault, net
+as $
+declare
+  v_secret text;
+  v_url text;
+begin
+  if new.push_delivery_enabled is false then
+    return new;
+  end if;
+  select decrypted_secret into v_secret from vault.decrypted_secrets where name = 'logiflow_webhook_secret';
+  select decrypted_secret into v_url from vault.decrypted_secrets where name = 'notify_function_url';
+  if v_secret is null or v_url is null then
+    raise warning 'Notification webhook configuration is missing; push delivery was skipped.';
+    return new;
+  end if;
+  begin
+    perform net.http_post(
+      url := v_url,
+      body := jsonb_build_object('type','INSERT','table','notifications','schema','public','record',to_jsonb(new),'old_record',null),
+      headers := jsonb_build_object('Content-Type','application/json','Authorization','Bearer ' || v_secret),
+      timeout_milliseconds := 5000
+    );
+  exception when others then
+    raise warning 'Notification push dispatch failed: %', SQLERRM;
+  end;
+  return new;
+end;
+$;
 create index if not exists notifications_event_id_idx on public.notifications(event_id);
 
 create index if not exists notification_events_pending_idx
