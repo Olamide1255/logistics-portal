@@ -15,7 +15,9 @@ type Shipment = {
   created_at: string;
 };
 
-type TimelineEntry = { id: string; shipment_id: string; status_dropdown: string; created_at: string };\n\ntype Assignment = {
+type TimelineEntry = { id: string; shipment_id: string; status_dropdown: string; created_at: string };
+
+type Assignment = {
   id: string;
   shipment_id: string;
   assigned_role: string;
