@@ -123,6 +123,7 @@ async function processOperationsEvent(record: Record<string, any>) {
             shipment_awb: awb || null,
             company_id: event.company_id,
             event_id: event.id,
+            push_delivery_enabled: channels.includes('push'),
           }),
         })
         await logDelivery(event.id, event.company_id, "in_app", role, "sent")
