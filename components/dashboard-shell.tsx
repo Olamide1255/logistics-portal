@@ -20,7 +20,9 @@ import {
   Settings,
   ShieldCheck,
   Loader2,
-  BarChart3
+  BarChart3,
+  BriefcaseBusiness,
+  Workflow
 } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { processQueue } from '@/lib/offlineSync';
@@ -801,10 +803,22 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
           {!isPlatformAdmin && (
             <>
               <Link
-                data-tour="overview"
-                href="/dashboard"
+                data-tour="my-work"
+                href="/dashboard/my-work"
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
-                  pathname === '/dashboard'
+                  pathname.includes('/dashboard/my-work')
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <BriefcaseBusiness size={18} />
+                My Work
+              </Link>
+
+              <Link
+                href="/dashboard/overview"
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
+                  pathname.includes('/dashboard/overview')
                     ? 'bg-indigo-50 text-indigo-700'
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
@@ -893,6 +907,18 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
                   <p className="px-3 text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-6">
                     Company Admin
                   </p>
+
+                  <Link
+                    href="/dashboard/workflow-settings"
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
+                      pathname.includes('/dashboard/workflow-settings')
+                        ? 'bg-indigo-50 text-indigo-700'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Workflow size={18} />
+                    Workflow & Notifications
+                  </Link>
 
                   <Link
                     data-tour="employees"

@@ -37,6 +37,7 @@ function getAdminClient() {
 export async function POST(req: Request) {
   let admin: ReturnType<typeof getAdminClient> | null = null;
   let targetCompanyId = '';
+  let platformAdminCompanyId = '';
   let email = '';
 
   try {
@@ -71,9 +72,6 @@ export async function POST(req: Request) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       return NextResponse.json({ error: 'A valid email address is required.' }, { status: 400 });
     }
-    if (!ALLOWED_ROLES.includes(requestedRole as (typeof ALLOWED_ROLES)[number])) {
-      return NextResponse.json({ error: 'The selected role is not permitted.' }, { status: 400 });
-    }
     if (!ALLOWED_DEPARTMENTS.includes(requestedDepartment as (typeof ALLOWED_DEPARTMENTS)[number])) {
       return NextResponse.json({ error: 'The selected department is not permitted.' }, { status: 400 });
     }
@@ -91,41 +89,95 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Unable to verify account permissions.' }, { status: 403 });
     }
 
-    // Platform Admin is intentionally excluded from tenant employee management.
-    // Only a company's own Super Admin may invite non-admin employees.
+    const isPlatformAdmin = callerProfile.is_platform_admin === true;
     const isCompanyAdmin =
       callerProfile.role === 'Super Admin' &&
-      callerProfile.is_platform_admin !== true &&
+      !isPlatformAdmin &&
       !!callerProfile.company_id;
 
-    if (!isCompanyAdmin) {
-      return NextResponse.json(
-        { error: 'Only your company Super Admin can invite employees.' },
-        { status: 403 },
-      );
-    }
-
-    targetCompanyId = callerProfile.company_id!;
-    if (requestedCompanyId !== targetCompanyId) {
-      return NextResponse.json(
-        { error: 'You can only invite users into your own company.' },
-        { status: 403 },
-      );
+    if (isPlatformAdmin) {
+      // Platform Admin may invite only the initial Super Admin for a tenant.
+      if (requestedRole !== 'Super Admin' || requestedDepartment !== 'Management') {
+        return NextResponse.json(
+          { error: 'Platform Admin can only invite a company Super Admin.' },
+          { status: 403 },
+        );
+      }
+      targetCompanyId = requestedCompanyId;
+      platformAdminCompanyId = targetCompanyId;
+    } else {
+      if (!isCompanyAdmin) {
+        return NextResponse.json(
+          { error: 'Only your company Super Admin can invite employees.' },
+          { status: 403 },
+        );
+      }
+      if (!ALLOWED_ROLES.includes(requestedRole as (typeof ALLOWED_ROLES)[number])) {
+        return NextResponse.json({ error: 'The selected role is not permitted.' }, { status: 400 });
+      }
+      targetCompanyId = callerProfile.company_id!;
+      if (requestedCompanyId !== targetCompanyId) {
+        return NextResponse.json(
+          { error: 'You can only invite users into your own company.' },
+          { status: 403 },
+        );
+      }
     }
 
     const { data: company, error: companyError } = await admin
       .from('companies')
-      .select('id, status')
+      .select('id, status, admin_invite_email')
       .eq('id', targetCompanyId)
       .maybeSingle();
 
     if (companyError || !company) return NextResponse.json({ error: 'The selected company does not exist.' }, { status: 404 });
+    if (isPlatformAdmin && company.admin_invite_email?.trim().toLowerCase() !== email) {
+      return NextResponse.json(
+        { error: 'The invitation email must match the administrator email recorded for this company.' },
+        { status: 403 },
+      );
+    }
+    if (isPlatformAdmin) {
+      const { data: existingAdmins, error: existingAdminsError } = await admin
+        .from('profiles')
+        .select('id')
+        .eq('company_id', targetCompanyId)
+        .eq('role', 'Super Admin')
+        .limit(1);
+      if (existingAdminsError) throw existingAdminsError;
+      if (existingAdmins?.length) {
+        const { data: matchingProfile, error: matchingProfileError } = await admin
+          .from('profiles')
+          .select('id')
+          .eq('company_id', targetCompanyId)
+          .eq('role', 'Super Admin')
+          .eq('email', email)
+          .maybeSingle();
+        if (matchingProfileError) throw matchingProfileError;
+        if (!matchingProfile) {
+          return NextResponse.json(
+            { error: 'This company already has a Super Admin. Employee invitations must be sent by that company administrator.' },
+            { status: 409 },
+          );
+        }
+      }
+    }
     if (company.status !== 'Active') {
       return NextResponse.json(
         { error: 'Invitations are disabled for suspended or inactive companies. Reactivate the company before inviting users.' },
         { status: 409 },
       );
     }
+
+    const markPlatformInviteSent = async () => {
+      if (!platformAdminCompanyId) return;
+      const { error: statusError } = await admin!.from('companies').update({
+        admin_invite_status: 'sent',
+        admin_invite_error: null,
+        admin_invited_at: new Date().toISOString(),
+      }).eq('id', platformAdminCompanyId);
+      if (statusError) console.error('Unable to record company administrator invitation status:', statusError);
+    };
 
     const [userLimit, ipLimit] = await Promise.all([
       rateLimit('invite:user:' + caller.id, 10, 60 * 60 * 1000),
@@ -160,6 +212,7 @@ export async function POST(req: Request) {
         if (existingProfile.company_id !== targetCompanyId || existingProfile.role !== requestedRole) {
           throw new Error('This email is already associated with another account. Contact platform support.');
         }
+        await markPlatformInviteSent();
         return NextResponse.json({ success: true, alreadyOnboarded: true });
       }
 
@@ -196,10 +249,18 @@ export async function POST(req: Request) {
       throw new Error('The invitation email was initiated, but the company profile could not be completed. Retry the invitation.');
     }
 
+    await markPlatformInviteSent();
     return NextResponse.json({ success: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'An unexpected error occurred while creating the invitation.';
     console.error('Invite API error:', message);
+    if (admin && platformAdminCompanyId) {
+      const { error: statusError } = await admin.from('companies').update({
+        admin_invite_status: 'failed',
+        admin_invite_error: message.slice(0, 1000),
+      }).eq('id', platformAdminCompanyId);
+      if (statusError) console.error('Unable to record failed company administrator invitation:', statusError);
+    }
     return NextResponse.json(
       { error: 'The invitation could not be completed. Please retry or contact platform support.' },
       { status: 500 },

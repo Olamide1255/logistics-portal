@@ -48,7 +48,8 @@ export async function POST(req: Request) {
     const input = body as Record<string, unknown>;
     if (
       typeof input.sound_alerts !== 'boolean' ||
-      typeof input.push_notifications !== 'boolean'
+      typeof input.push_notifications !== 'boolean' ||
+      typeof input.email_notifications !== 'boolean'
     ) {
       return NextResponse.json({ error: 'Both notification preferences must be boolean values.' }, { status: 400 });
     }
@@ -85,6 +86,7 @@ export async function POST(req: Request) {
       .update({
         sound_alerts: input.sound_alerts,
         push_notifications: input.push_notifications,
+        email_notifications: input.email_notifications,
       })
       .eq('id', user.id)
       .eq('company_id', profile.company_id)

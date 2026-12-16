@@ -11,6 +11,7 @@ export default function NotificationPreferencesPage() {
   const [authorized, setAuthorized] = useState(false);
   const [soundAlerts, setSoundAlerts] = useState(true);
   const [pushNotifications, setPushNotifications] = useState(true);
+  const [emailNotifications, setEmailNotifications] = useState(true);
 
   useEffect(() => {
     const loadPreferences = async () => {
@@ -22,7 +23,7 @@ export default function NotificationPreferencesPage() {
 
       const { data: profile, error } = await supabase
         .from('profiles')
-        .select('company_id, is_platform_admin, sound_alerts, push_notifications')
+        .select('company_id, is_platform_admin, sound_alerts, push_notifications, email_notifications')
         .eq('id', user.id)
         .maybeSingle();
 
@@ -33,6 +34,7 @@ export default function NotificationPreferencesPage() {
 
       setSoundAlerts(profile.sound_alerts !== false);
       setPushNotifications(profile.push_notifications !== false);
+      setEmailNotifications(profile.email_notifications !== false);
       setAuthorized(true);
       setLoading(false);
     };
@@ -59,6 +61,7 @@ export default function NotificationPreferencesPage() {
         body: JSON.stringify({
           sound_alerts: soundAlerts,
           push_notifications: pushNotifications,
+          email_notifications: emailNotifications,
         }),
       });
 
@@ -71,6 +74,7 @@ export default function NotificationPreferencesPage() {
         detail: {
           sound_alerts: soundAlerts,
           push_notifications: pushNotifications,
+          email_notifications: emailNotifications,
         },
       }));
       toast.success('Notification preferences saved.');
@@ -130,7 +134,17 @@ export default function NotificationPreferencesPage() {
           />
           <span>
             <span className="text-sm font-semibold text-slate-800">Background push notifications</span>
-            <span className="mt-1 block text-xs text-slate-500">Allow push alerts when LogiFlow is not open. Your browser's notification permission must also be enabled.</span>
+            <span className="mt-1 block text-xs text-slate-500">Allow push alerts when LogiFlow is not open. Your browser&apos;s notification permission must also be enabled.</span>
+          </span>
+        </label>
+
+        <label className="flex cursor-pointer items-start gap-3">
+          <input type="checkbox" checked={emailNotifications}
+            onChange={(event) => setEmailNotifications(event.target.checked)}
+            className="mt-1 h-5 w-5 rounded text-indigo-600 focus:ring-indigo-500" />
+          <span>
+            <span className="text-sm font-semibold text-slate-800">Email notifications</span>
+            <span className="mt-1 block text-xs text-slate-500">Receive role-relevant shipment and payment milestone alerts by email when your company has enabled email delivery.</span>
           </span>
         </label>
 

@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { exportToCSV } from '@/lib/export';
 import {
   BarChart3, CalendarDays, CheckCircle2, Clock3, Download,
-  Loader2, Package, RefreshCw, TrendingUp, Users,
+  Loader2, Package, RefreshCw, TrendingUp, Users, ShieldAlert,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -93,6 +93,7 @@ export default function OperationsReportsPage() {
   const [report, setReport] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
 
   const loadReport = useCallback(async () => {
     setLoading(true);
@@ -116,8 +117,43 @@ export default function OperationsReportsPage() {
   }, [appliedRange]);
 
   useEffect(() => {
-    void loadReport();
-  }, [loadReport]);
+    let active = true;
+
+    const verifyReportAccess = async () => {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) {
+        if (active) {
+          setIsAuthorized(false);
+          setLoading(false);
+        }
+        return;
+      }
+
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('role, is_platform_admin')
+        .eq('id', user.id)
+        .single();
+
+      if (!active) return;
+      const allowed = !error
+        && profile?.is_platform_admin !== true
+        && ['Finance', 'Super Admin'].includes(profile?.role || '');
+      setIsAuthorized(allowed);
+      if (!allowed) setLoading(false);
+    };
+
+    void verifyReportAccess();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (isAuthorized) {
+      void loadReport();
+    } else if (isAuthorized === false) {
+      setLoading(false);
+    }
+  }, [isAuthorized, loadReport]);
 
   const totalForStatus = report?.summary.total_shipments || 0;
   const maxMonthly = useMemo(
@@ -181,6 +217,20 @@ export default function OperationsReportsPage() {
     trackProductEvent('operations_report_exported');
     toast.success('Report export prepared.');
   };
+
+  if (isAuthorized === null) {
+    return <div className="flex min-h-[40vh] items-center justify-center text-sm font-medium text-slate-500" role="status">Verifying report access…</div>;
+  }
+
+  if (!isAuthorized) {
+    return (
+      <div className="mx-auto flex min-h-[50vh] max-w-xl flex-col items-center justify-center px-4 text-center">
+        <div className="mb-4 rounded-2xl bg-rose-50 p-4 text-rose-600"><ShieldAlert size={30} /></div>
+        <h1 className="text-xl font-bold text-slate-900">Access restricted</h1>
+        <p className="mt-2 text-sm text-slate-500">Operational and financial reports are available only to Finance and your company Super Admin.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-7 pb-10">
