@@ -133,6 +133,8 @@ create trigger seed_company_workflow_defaults_trigger
 after insert on public.companies
 for each row execute function private.seed_company_workflow_defaults();
 
+alter table public.profiles add column if not exists email_notifications boolean not null default true;
+
 -- Durable outbox: status changes are captured transactionally, with an idempotency key.
 create or replace function private.capture_shipment_workflow_event()
 returns trigger
