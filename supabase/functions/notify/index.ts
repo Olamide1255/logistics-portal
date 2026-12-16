@@ -36,6 +36,21 @@ async function getWebhookSecret() {
   return secret
 }
 
+async function getResendConfig() {
+  if (RESEND_API_KEY && RESEND_FROM_EMAIL) {
+    return { apiKey: RESEND_API_KEY, fromEmail: RESEND_FROM_EMAIL }
+  }
+  const config = await rest("rpc/get_resend_delivery_config", {
+    method: "POST",
+    body: "{}",
+  })
+  if (typeof config?.api_key !== "string" || !config.api_key ||
+      typeof config?.from_email !== "string" || !config.from_email) {
+    return null
+  }
+  return { apiKey: config.api_key, fromEmail: config.from_email }
+}
+
 function matchesConditions(conditions: Record<string, unknown>, payload: Record<string, unknown>) {
   return Object.entries(conditions || {}).every(([key, value]) => payload[key] === value)
 }
@@ -135,7 +150,7 @@ async function processOperationsEvent(record: Record<string, any>) {
         if (channels.includes("push")) {
           try {
             const pushResult = await deliverPush(notification)
-            await logDelivery(event.id, event.company_id, "push", role, pushResult.delivered ? "sent" : "skipped", undefined, undefined, Number(event.attempts || 1))
+            await logDelivery(event.id, event.company_id, "push", role, pushResult.delivered ? "sent" : "skipped", pushResult.reason, undefined, Number(event.attempts || 1))
           } catch (error) {
             await logDelivery(event.id, event.company_id, "push", role, "failed", error instanceof Error ? error.message : "Push delivery failed", undefined, Number(event.attempts || 1))
             throw error
@@ -144,8 +159,9 @@ async function processOperationsEvent(record: Record<string, any>) {
       }
 
       if (channels.includes("email")) {
-        if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) {
-          await logDelivery(event.id, event.company_id, "email", role, "skipped", "Resend sender is not configured.", undefined, Number(event.attempts || 1))
+        const emailConfig = await getResendConfig()
+        if (!emailConfig) {
+          await logDelivery(event.id, event.company_id, "email", role, "skipped", "Add resend_api_key and resend_from_email to Supabase Vault after verifying the sender domain.", undefined, Number(event.attempts || 1))
         } else {
           const recipients = await rest(
             `profiles?company_id=eq.${event.company_id}&role=eq.${encodeURIComponent(role)}&email_notifications=eq.true&select=id,email`,
@@ -156,6 +172,8 @@ async function processOperationsEvent(record: Record<string, any>) {
           for (const recipient of recipients || []) {
             try {
               const providerId = await sendEmail(
+                emailConfig.apiKey,
+                emailConfig.fromEmail,
                 recipient.email,
                 title,
                 message,
