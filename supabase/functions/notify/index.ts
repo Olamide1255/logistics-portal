@@ -73,15 +73,14 @@ async function logDelivery(eventId: string, companyId: string, channel: string, 
   })
 }
 
-async function sendEmail(to: string, subject: string, text: string, html: string, eventId: string, userId: string) {
-  if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) throw new Error("Resend is not configured with a verified sender domain.")
+async function sendEmail(apiKey: string, fromEmail: string, to: string, subject: string, text: string, html: string, eventId: string, userId: string) {
   let lastError: Error | null = null
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
-        headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `${eventId}:${userId}` },
-        body: JSON.stringify({ from: RESEND_FROM_EMAIL, to: [to], subject, text, html }),
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `${eventId}:${userId}` },
+        body: JSON.stringify({ from: fromEmail, to: [to], subject, text, html }),
       })
       const result = await response.json().catch(() => null)
       if (!response.ok) throw new Error(`Resend rejected the email (${response.status}): ${JSON.stringify(result)}`)
