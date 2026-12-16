@@ -78,8 +78,15 @@ export default function MyWorkPage() {
           .or(`assigned_to.eq.${user.id},assigned_role.eq.${currentRole}`)
           .order('due_at', { ascending: true, nullsFirst: false }).limit(100),
       ]);
+      const timelineResult = await supabase.from('shipment_timeline')
+        .select('id, shipment_id, status_dropdown, created_at')
+        .eq('action_by_name', profile.email)
+        .gte('created_at', new Date(Date.now() - 7 * 86400000).toISOString())
+        .order('created_at', { ascending: false }).limit(50);
       if (ownershipResult.error) throw ownershipResult.error;
       if (assignmentResult.error) throw assignmentResult.error;
+      if (timelineResult.error) throw timelineResult.error;
+      setTimelineEntries((timelineResult.data || []) as TimelineEntry[]);
 
       const stages = (ownershipResult.data || []).map((row) => row.stage_key);
       let queueQuery = supabase.from('shipments_secure')
@@ -189,6 +196,10 @@ export default function MyWorkPage() {
 
         <Section title="Completed this week" count={completed.length}>
           {completed.length === 0 ? <Empty>Completed assignments will appear here.</Empty> : completed.map((item) => <div key={item.id} className="flex items-center gap-3 px-5 py-4"><CheckCircle2 size={18} className="shrink-0 text-emerald-600" /><div><p className="text-sm font-semibold text-slate-900">{assignmentShipments[item.shipment_id]?.awb_number || 'Shipment assignment'}</p><p className="mt-1 text-xs text-slate-500">{item.assigned_role} · Completed {dateLabel(item.completed_at)}</p></div></div>)}
+        </Section>
+
+        <Section title="Shipment milestones completed this week" count={timelineEntries.length}>
+          {timelineEntries.length === 0 ? <Empty>Your recorded shipment milestones will appear here.</Empty> : timelineEntries.map((item) => <div key={item.id} className="flex items-center gap-3 px-5 py-4"><CheckCircle2 size={18} className="shrink-0 text-emerald-600" /><div><p className="text-sm font-semibold text-slate-900">{assignmentShipments[item.shipment_id]?.awb_number || 'Shipment milestone'}</p><p className="mt-1 text-xs text-slate-500">{item.status_dropdown} · {dateLabel(item.created_at)}</p></div></div>)}
         </Section>
       </div>
     </div>
