@@ -72,11 +72,15 @@ export default function MyWorkPage() {
       const currentRole = profile.role || '';
       setRole(currentRole);
 
+      const ownershipQuery = supabase.from('workflow_stage_ownership').select('stage_key').eq('is_active', true);
+      const assignmentQuery = supabase.from('shipment_assignments')
+        .select('id, shipment_id, assigned_role, assigned_to, due_at, status, completion_note, completed_at')
+        .order('due_at', { ascending: true, nullsFirst: false }).limit(100);
       const [ownershipResult, assignmentResult] = await Promise.all([
-        supabase.from('workflow_stage_ownership').select('stage_key').eq('owner_role', currentRole).eq('is_active', true),
-        supabase.from('shipment_assignments').select('id, shipment_id, assigned_role, assigned_to, due_at, status, completion_note, completed_at')
-          .or(`assigned_to.eq.${user.id},assigned_role.eq.${currentRole}`)
-          .order('due_at', { ascending: true, nullsFirst: false }).limit(100),
+        currentRole === 'Super Admin' ? ownershipQuery : ownershipQuery.eq('owner_role', currentRole),
+        currentRole === 'Super Admin'
+          ? assignmentQuery
+          : assignmentQuery.or(`assigned_to.eq.${user.id},assigned_role.eq.${currentRole}`),
       ]);
       const timelineResult = await supabase.from('shipment_timeline')
         .select('id, shipment_id, status_dropdown, created_at')
@@ -96,6 +100,7 @@ export default function MyWorkPage() {
         queueQuery = queueQuery.eq('payment_status', 'Pending');
       } else if (stages.length) {
         queueQuery = queueQuery.in('current_status', stages);
+        if (currentRole === 'Super Admin') queueQuery = queueQuery.neq('current_status', 'Delivered');
       } else {
         queueQuery = queueQuery.eq('id', '00000000-0000-0000-0000-000000000000');
       }
