@@ -15,7 +15,7 @@ type Shipment = {
   created_at: string;
 };
 
-type Assignment = {
+type TimelineEntry = { id: string; shipment_id: string; status_dropdown: string; created_at: string };\n\ntype Assignment = {
   id: string;
   shipment_id: string;
   assigned_role: string;
@@ -52,7 +52,7 @@ export default function MyWorkPage() {
   const [role, setRole] = useState('');
   const [userId, setUserId] = useState('');
   const [queue, setQueue] = useState<Shipment[]>([]);
-  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);\n  const [timelineEntries, setTimelineEntries] = useState<TimelineEntry[]>([]);
   const [assignmentShipments, setAssignmentShipments] = useState<Record<string, Shipment>>({});
   const [error, setError] = useState('');
 
@@ -65,7 +65,7 @@ export default function MyWorkPage() {
       setUserId(user.id);
 
       const { data: profile, error: profileError } = await supabase
-        .from('profiles').select('role, company_id, is_platform_admin').eq('id', user.id).single();
+        .from('profiles').select('role, company_id, is_platform_admin, email').eq('id', user.id).single();
       if (profileError || !profile || profile.is_platform_admin || !profile.company_id) {
         throw new Error('My Work is available to tenant employees only.');
       }
@@ -98,7 +98,7 @@ export default function MyWorkPage() {
 
       const rows = (assignmentResult.data || []) as Assignment[];
       setAssignments(rows);
-      const ids = [...new Set(rows.map((row) => row.shipment_id))];
+      const ids = [...new Set([...rows.map((row) => row.shipment_id), ...(timelineResult.data || []).map((row) => row.shipment_id)])];
       if (ids.length) {
         const { data: shipmentRows, error: shipmentError } = await supabase
           .from('shipments_secure')
