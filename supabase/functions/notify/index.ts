@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!
