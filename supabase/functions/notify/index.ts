@@ -122,7 +122,7 @@ async function processOperationsEvent(record: Record<string, any>) {
 
       if (channels.includes("email")) {
         const recipients = await rest(
-          `profiles?company_id=eq.${event.company_id}&role=eq.${encodeURIComponent(role)}&select=id,email`,
+          `profiles?company_id=eq.${event.company_id}&role=eq.${encodeURIComponent(role)}&email_notifications=eq.true&select=id,email`,
         )
         for (const recipient of recipients || []) {
           try {
