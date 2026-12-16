@@ -8,12 +8,15 @@ cross join (values
   ('Freight', '{"current_status":"Registered"}'::jsonb),
   ('RFS', '{"current_status":"Booked"}'::jsonb),
   ('RFS', '{"current_status":"Picked Up"}'::jsonb),
+  ('RFS', '{"current_status":"Picked Up"}'::jsonb),
   ('Operations', '{"current_status":"Handed to Ops"}'::jsonb),
+  ('Operations', '{"current_status":"Export Cleared"}'::jsonb),
+  ('RFS', '{"current_status":"Handed to Airline"}'::jsonb),
   ('Operations', '{"current_status":"Export Cleared"}'::jsonb),
   ('RFS', '{"current_status":"Handed to Airline"}'::jsonb),
   ('Customer Service', '{"current_status":"Delivered"}'::jsonb)
 ) as v(target_role, conditions)
-on conflict (company_id, event_type, target_role) do nothing;
+on conflict do nothing;
 
 insert into public.notification_policies(company_id, event_type, target_role, channels, match_conditions)
 select c.id, 'shipment.payment_changed', v.target_role,
@@ -23,7 +26,7 @@ cross join (values
   ('Finance', '{"payment_status":"Pending"}'::jsonb),
   ('Freight', '{"payment_status":"Approved"}'::jsonb)
 ) as v(target_role, conditions)
-on conflict (company_id, event_type, target_role) do nothing;
+on conflict do nothing;
 
 create or replace function private.seed_company_workflow_defaults()
 returns trigger
@@ -47,11 +50,14 @@ begin
   values
     (new.id, 'shipment.stage_changed', 'Freight', array['in_app','push','email'], '{"current_status":"Registered"}'),
     (new.id, 'shipment.stage_changed', 'RFS', array['in_app','push','email'], '{"current_status":"Booked"}'),
+    (new.id, 'shipment.stage_changed', 'RFS', array['in_app','push','email'], '{"current_status":"Picked Up"}'),
     (new.id, 'shipment.stage_changed', 'Operations', array['in_app','push','email'], '{"current_status":"Handed to Ops"}'),
+    (new.id, 'shipment.stage_changed', 'Operations', array['in_app','push','email'], '{"current_status":"Export Cleared"}'),
+    (new.id, 'shipment.stage_changed', 'RFS', array['in_app','push','email'], '{"current_status":"Handed to Airline"}'),
     (new.id, 'shipment.stage_changed', 'Customer Service', array['in_app','push','email'], '{"current_status":"Delivered"}'),
     (new.id, 'shipment.payment_changed', 'Finance', array['in_app','push','email'], '{"payment_status":"Pending"}'),
     (new.id, 'shipment.payment_changed', 'Freight', array['in_app','push','email'], '{"payment_status":"Approved"}')
-  on conflict (company_id, event_type, target_role) do nothing;
+  on conflict do nothing;
   return new;
 end;
 $$;
