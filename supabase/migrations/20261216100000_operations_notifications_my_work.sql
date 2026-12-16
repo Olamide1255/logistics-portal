@@ -283,6 +283,67 @@ with check (
   and (private.get_my_role() = 'Super Admin' or assigned_to = auth.uid())
 );
 
+-- Assignees may complete their own work but cannot rewrite assignment ownership or scope.
+create or replace function private.enforce_shipment_assignment_integrity()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, private
+as $
+declare
+  v_actor uuid := auth.uid();
+  v_role text;
+  v_company uuid;
+begin
+  if v_actor is null then
+    if current_setting('request.jwt.claim.role', true) = 'service_role' then
+      return new;
+    end if;
+    raise exception 'Assignment changes require an authenticated actor' using errcode = '42501';
+  end if;
+
+  select p.role, p.company_id into v_role, v_company
+  from public.profiles p
+  where p.id = v_actor and p.is_platform_admin is distinct from true;
+
+  if v_company is null or v_company is distinct from old.company_id then
+    raise exception 'Assignment must remain within the authenticated tenant' using errcode = '42501';
+  end if;
+
+  if v_role = 'Super Admin' then
+    return new;
+  end if;
+
+  if old.assigned_to is distinct from v_actor
+     or old.assigned_role is distinct from v_role
+     or new.company_id is distinct from old.company_id
+     or new.shipment_id is distinct from old.shipment_id
+     or new.assigned_to is distinct from old.assigned_to
+     or new.assigned_role is distinct from old.assigned_role
+     or new.assigned_by is distinct from old.assigned_by
+     or new.due_at is distinct from old.due_at then
+    raise exception 'Employees may update only the status and completion note of their own assignments' using errcode = '42501';
+  end if;
+
+  if old.status = 'completed' or new.status not in ('in_progress','completed') then
+    raise exception 'This assignment status transition is not allowed' using errcode = '42501';
+  end if;
+
+  if new.status = 'completed' then
+    new.completed_at := coalesce(new.completed_at, now());
+  else
+    new.completed_at := null;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$;
+
+drop trigger if exists enforce_shipment_assignment_integrity_trigger on public.shipment_assignments;
+create trigger enforce_shipment_assignment_integrity_trigger
+before update on public.shipment_assignments
+for each row execute function private.enforce_shipment_assignment_integrity();
+
 -- Outbox and delivery details are backend-only; no tenant or platform client access.
 revoke all on public.notification_events from anon, authenticated;
 revoke all on public.notification_delivery_logs from anon, authenticated;
