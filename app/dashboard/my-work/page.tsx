@@ -55,7 +55,7 @@ export default function MyWorkPage() {
   const [userId, setUserId] = useState('');
   const [queue, setQueue] = useState<Shipment[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [timelineEntries, setTimelineEntries] = useState<TimelineEntry[]>([]);
+  const [timelineEntries, setTimelineEntries] = useState<TimelineEntry[]>([]);\n  const [weekStart, setWeekStart] = useState(0);
   const [assignmentShipments, setAssignmentShipments] = useState<Record<string, Shipment>>({});
   const [error, setError] = useState('');
 
@@ -134,7 +134,7 @@ export default function MyWorkPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load]);\n  useEffect(() => { setWeekStart(Date.now() - 7 * 86400000); }, []);
 
   const updateAssignment = async (assignment: Assignment, status: Assignment['status']) => {
     const completedAt = status === 'completed' ? new Date().toISOString() : null;
@@ -152,7 +152,7 @@ export default function MyWorkPage() {
   const personal = useMemo(() => assignments.filter((item) => item.assigned_to === userId), [assignments, userId]);
   const pending = assignments.filter((item) => item.status === 'pending' || item.status === 'in_progress');
   const completed = assignments.filter((item) => item.status === 'completed' && item.completed_at
-    && Date.now() - new Date(item.completed_at).getTime() <= 7 * 86400000);
+    && weekStart > 0 && new Date(item.completed_at).getTime() >= weekStart);
 
   if (loading) return <div className="flex min-h-[50vh] items-center justify-center gap-3 text-sm text-slate-500"><Loader2 className="animate-spin" /> Loading your work…</div>;
 
