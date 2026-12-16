@@ -188,7 +188,8 @@ async function processOperationsEvent(record: Record<string, any>) {
       body: JSON.stringify({
         status: "failed",
         last_error: message.slice(0, 2000),
-        next_attempt_at: new Date(Date.now() + Math.min(60, 2 ** Number(event.attempts || 0)) * 60_000).toISOString(),\n        updated_at: new Date().toISOString(),
+        next_attempt_at: new Date(Date.now() + Math.min(60, 2 ** Number(event.attempts || 0)) * 60_000).toISOString(),
+        updated_at: new Date().toISOString(),
       }),
     })
     throw error
