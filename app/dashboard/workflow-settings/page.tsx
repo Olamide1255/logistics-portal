@@ -53,13 +53,15 @@ export default function WorkflowSettingsPage() {
   const setOwner = (id: string, owner_role: string) =>
     setStages((items) => items.map((item) => item.id === id ? { ...item, owner_role } : item));
 
-  const toggleChannel = (id: string, channel: string) =>
+  const toggleChannel = (id: string, channel: string) => {
+    if (channel === 'in_app') return;
     setPolicies((items) => items.map((item) => item.id === id ? {
       ...item,
       channels: item.channels.includes(channel)
         ? item.channels.filter((value) => value !== channel)
         : [...item.channels, channel],
     } : item));
+  };
 
   const save = async () => {
     if (saving) return;
