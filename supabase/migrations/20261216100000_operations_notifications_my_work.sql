@@ -230,6 +230,50 @@ create trigger capture_shipment_workflow_event_trigger
 after update of current_status, payment_status on public.shipments
 for each row execute function private.capture_shipment_workflow_event();
 
+-- New shipments also enter the event pipeline so the first role queue and payment queue are notified.
+create or replace function private.capture_new_shipment_workflow_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, private
+as $
+begin
+  insert into public.notification_events(company_id, event_type, aggregate_type, aggregate_id, dedupe_key, payload)
+  values (
+    new.company_id, 'shipment.stage_changed', 'shipment', new.id,
+    'shipment:' || new.id::text || ':created:stage',
+    jsonb_build_object(
+      'shipment_id', new.id,
+      'awb_number', new.awb_number,
+      'previous_status', null,
+      'current_status', new.current_status,
+      'payment_status', new.payment_status
+    )
+  ) on conflict (dedupe_key) do nothing;
+
+  if coalesce(new.payment_status, 'Pending') = 'Pending' then
+    insert into public.notification_events(company_id, event_type, aggregate_type, aggregate_id, dedupe_key, payload)
+    values (
+      new.company_id, 'shipment.payment_changed', 'shipment', new.id,
+      'shipment:' || new.id::text || ':created:payment',
+      jsonb_build_object(
+        'shipment_id', new.id,
+        'awb_number', new.awb_number,
+        'previous_payment_status', null,
+        'payment_status', new.payment_status,
+        'current_status', new.current_status
+      )
+    ) on conflict (dedupe_key) do nothing;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists capture_new_shipment_workflow_event_trigger on public.shipments;
+create trigger capture_new_shipment_workflow_event_trigger
+after insert on public.shipments
+for each row execute function private.capture_new_shipment_workflow_event();
+
 -- Tenant-scoped access to work and configuration. Platform Admin is excluded by company_id checks.
 alter table public.workflow_stage_ownership enable row level security;
 alter table public.notification_policies enable row level security;
