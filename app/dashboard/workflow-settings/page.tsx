@@ -74,9 +74,6 @@ export default function WorkflowSettingsPage() {
         if (error) throw error;
 
         const eventType = stage.stage_key === 'payment_pending' ? 'shipment.payment_changed' : 'shipment.stage_changed';
-        const conditions = stage.stage_key === 'payment_pending'
-          ? { payment_status: 'Pending' }
-          : { current_status: stage.stage_key };
         const targetField = stage.stage_key === 'payment_pending' ? 'payment_status' : 'current_status';
         const targetValue = stage.stage_key === 'payment_pending' ? 'Pending' : stage.stage_key;
         const { error: policyError } = await supabase.from('notification_policies')
