@@ -2,7 +2,7 @@ name: Production fix code validation
 
 on:
   push:
-    branches: [fix/production-role-audit]
+    branches: [fix/production-role-audit, feature/operations-notifications-my-work]
   workflow_dispatch:
 
 permissions:
