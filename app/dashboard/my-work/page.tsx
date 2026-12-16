@@ -54,7 +54,8 @@ export default function MyWorkPage() {
   const [role, setRole] = useState('');
   const [userId, setUserId] = useState('');
   const [queue, setQueue] = useState<Shipment[]>([]);
-  const [assignments, setAssignments] = useState<Assignment[]>([]);\n  const [timelineEntries, setTimelineEntries] = useState<TimelineEntry[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [timelineEntries, setTimelineEntries] = useState<TimelineEntry[]>([]);
   const [assignmentShipments, setAssignmentShipments] = useState<Record<string, Shipment>>({});
   const [error, setError] = useState('');
 
