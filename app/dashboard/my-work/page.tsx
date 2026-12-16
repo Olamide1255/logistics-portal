@@ -149,7 +149,10 @@ export default function MyWorkPage() {
           <h1 className="text-3xl font-bold tracking-tight text-slate-950">My Work</h1>
           <p className="mt-1 text-sm text-slate-500">{role} · Your assignments and the team queue requiring attention.</p>
         </div>
-        <button onClick={() => void load(true)} disabled={refreshing} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-50"><RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} /> Refresh</button>
+        <div className="flex flex-wrap gap-2">
+          {role === 'Super Admin' && <Link href="/dashboard/assignments/new" className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white">Assign work</Link>}
+          <button onClick={() => void load(true)} disabled={refreshing} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-50"><RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} /> Refresh</button>
+        </div>
       </header>
 
       {error && <div role="alert" className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"><AlertCircle size={18} />{error}</div>}
