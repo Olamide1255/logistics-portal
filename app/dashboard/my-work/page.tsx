@@ -55,7 +55,8 @@ export default function MyWorkPage() {
   const [userId, setUserId] = useState('');
   const [queue, setQueue] = useState<Shipment[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [timelineEntries, setTimelineEntries] = useState<TimelineEntry[]>([]);\n  const [weekStart, setWeekStart] = useState(0);
+  const [timelineEntries, setTimelineEntries] = useState<TimelineEntry[]>([]);
+  const [weekStart, setWeekStart] = useState(0);
   const [assignmentShipments, setAssignmentShipments] = useState<Record<string, Shipment>>({});
   const [error, setError] = useState('');
 
@@ -134,7 +135,8 @@ export default function MyWorkPage() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);\n  useEffect(() => { setWeekStart(Date.now() - 7 * 86400000); }, []);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { setWeekStart(Date.now() - 7 * 86400000); }, []);
 
   const updateAssignment = async (assignment: Assignment, status: Assignment['status']) => {
     const completedAt = status === 'completed' ? new Date().toISOString() : null;
