@@ -134,7 +134,7 @@ export default function NotificationPreferencesPage() {
           />
           <span>
             <span className="text-sm font-semibold text-slate-800">Background push notifications</span>
-            <span className="mt-1 block text-xs text-slate-500">Allow push alerts when LogiFlow is not open. Your browser's notification permission must also be enabled.</span>
+            <span className="mt-1 block text-xs text-slate-500">Allow push alerts when LogiFlow is not open. Your browser&apos;s notification permission must also be enabled.</span>
           </span>
         </label>
 
