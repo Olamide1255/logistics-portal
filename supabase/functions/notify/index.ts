@@ -219,14 +219,23 @@ async function deliverPush(record: Record<string, any>) {
           { field: "tag", key: "push_notifications", relation: "=", value: "true" },
         ],
   }
-  const response = await fetch("https://api.onesignal.com/notifications", {
-    method: "POST",
-    headers: { "Content-Type": "application/json; charset=utf-8", Authorization: `Key ${ONESIGNAL_REST_API_KEY}` },
-    body: JSON.stringify(body),
-  })
-  const data = await response.json().catch(() => null)
-  if (!response.ok) throw new Error("OneSignal rejected the notification.")
-  return { ok: true, delivered: Boolean(data?.id), notificationId: data?.id || null }
+  let lastError: Error | null = null
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch("https://api.onesignal.com/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8", Authorization: `Key ${ONESIGNAL_REST_API_KEY}` },
+        body: JSON.stringify(body),
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) throw new Error("OneSignal rejected the notification.")
+      return { ok: true, delivered: Boolean(data?.id), notificationId: data?.id || null }
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error("Push delivery failed.")
+      if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)))
+    }
+  }
+  throw lastError || new Error("Push delivery failed.")
 }
 
 serve(async (req) => {
