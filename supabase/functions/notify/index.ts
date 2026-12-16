@@ -60,14 +60,23 @@ async function logDelivery(eventId: string, companyId: string, channel: string, 
 
 async function sendEmail(to: string, subject: string, text: string, html: string) {
   if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) throw new Error("Resend is not configured with a verified sender domain.")
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: RESEND_FROM_EMAIL, to: [to], subject, text, html }),
-  })
-  const result = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(`Resend rejected the email (${response.status}): ${JSON.stringify(result)}`)
-  return result?.id as string | undefined
+  let lastError: Error | null = null
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: RESEND_FROM_EMAIL, to: [to], subject, text, html }),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(`Resend rejected the email (${response.status}): ${JSON.stringify(result)}`)
+      return result?.id as string | undefined
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error("Email delivery failed.")
+      if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 750 * (attempt + 1)))
+    }
+  }
+  throw lastError || new Error("Email delivery failed.")
 }
 
 async function processOperationsEvent(record: Record<string, any>) {
@@ -113,6 +122,7 @@ async function processOperationsEvent(record: Record<string, any>) {
             message,
             shipment_awb: awb || null,
             company_id: event.company_id,
+            event_id: event.id,
           }),
         })
         await logDelivery(event.id, event.company_id, "in_app", role, "sent")
@@ -211,8 +221,32 @@ serve(async (req) => {
       return Response.json(result)
     }
     if (payload.table === "notifications") {
-      const result = await deliverPush(payload.record)
-      return Response.json(result)
+      const record = payload.record as Record<string, any>
+      try {
+        const result = await deliverPush(record)
+        if (record.event_id) {
+          await logDelivery(
+            record.event_id,
+            record.company_id,
+            "push",
+            record.role_target,
+            result.delivered ? "sent" : "skipped",
+          )
+        }
+        return Response.json(result)
+      } catch (error) {
+        if (record.event_id) {
+          await logDelivery(
+            record.event_id,
+            record.company_id,
+            "push",
+            record.role_target,
+            "failed",
+            error instanceof Error ? error.message : "Push delivery failed",
+          )
+        }
+        throw error
+      }
     }
     return Response.json({ ok: true, ignored: true })
   } catch (error) {
