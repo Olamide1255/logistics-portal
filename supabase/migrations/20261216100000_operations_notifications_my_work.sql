@@ -79,7 +79,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = pg_catalog, public, private, vault, net
-as $
+as $function$
 declare
   v_secret text;
   v_url text;
@@ -105,7 +105,7 @@ begin
   end;
   return new;
 end;
-$;
+$function$;
 create index if not exists notifications_event_id_idx on public.notifications(event_id);
 
 create index if not exists notification_events_pending_idx
@@ -236,7 +236,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = pg_catalog, public, private
-as $
+as $function$
 begin
   insert into public.notification_events(company_id, event_type, aggregate_type, aggregate_id, dedupe_key, payload)
   values (
@@ -267,7 +267,7 @@ begin
   end if;
   return new;
 end;
-$;
+$function$;
 
 drop trigger if exists capture_new_shipment_workflow_event_trigger on public.shipments;
 create trigger capture_new_shipment_workflow_event_trigger
@@ -333,7 +333,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = pg_catalog, public, private
-as $
+as $function$
 declare
   v_actor uuid := auth.uid();
   v_role text;
@@ -381,7 +381,7 @@ begin
   new.updated_at := now();
   return new;
 end;
-$;
+$function$;
 
 drop trigger if exists enforce_shipment_assignment_integrity_trigger on public.shipment_assignments;
 create trigger enforce_shipment_assignment_integrity_trigger
