@@ -5,8 +5,7 @@ alter table public.notification_events
   add column if not exists updated_at timestamptz not null default now();
 
 create unique index if not exists notifications_event_role_unique_idx
-  on public.notifications(event_id, role_target)
-  where event_id is not null;
+  on public.notifications(event_id, role_target);
 
 create extension if not exists pg_cron with schema pg_catalog;
 
