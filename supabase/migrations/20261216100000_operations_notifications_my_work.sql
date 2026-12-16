@@ -23,7 +23,8 @@ create table if not exists public.notification_policies (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (company_id, event_type, target_role, match_conditions),
-  check (channels <@ array['in_app','push','email']::text[])
+  check (channels <@ array['in_app','push','email']::text[]),
+  check (array['in_app']::text[] <@ channels)
 );
 
 create table if not exists public.shipment_assignments (
@@ -69,6 +70,9 @@ create table if not exists public.notification_events (
   created_at timestamptz not null default now(),
   processed_at timestamptz
 );
+alter table public.notifications add column if not exists event_id uuid references public.notification_events(id) on delete set null;
+create index if not exists notifications_event_id_idx on public.notifications(event_id);
+
 create index if not exists notification_events_pending_idx
   on public.notification_events(status, next_attempt_at, created_at)
   where status in ('pending','failed');
