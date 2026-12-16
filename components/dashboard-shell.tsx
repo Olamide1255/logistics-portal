@@ -803,16 +803,16 @@ if (userRole === 'Loading...' || isPlatformAdmin) return;
           {!isPlatformAdmin && (
             <>
               <Link
-                data-tour="overview"
-                href="/dashboard"
+                data-tour="my-work"
+                href="/dashboard/my-work"
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm ${
-                  pathname === '/dashboard'
+                  pathname.includes('/dashboard/my-work')
                     ? 'bg-indigo-50 text-indigo-700'
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                <LayoutDashboard size={18} />
-                Overview
+                <BriefcaseBusiness size={18} />
+                My Work
               </Link>
 
               <Link
