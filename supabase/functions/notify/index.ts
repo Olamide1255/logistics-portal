@@ -40,7 +40,7 @@ function matchesConditions(conditions: Record<string, unknown>, payload: Record<
   return Object.entries(conditions || {}).every(([key, value]) => payload[key] === value)
 }
 
-async function logDelivery(eventId: string, companyId: string, channel: string, role: string, status: string, error?: string, userId?: string) {
+async function logDelivery(eventId: string, companyId: string, channel: string, role: string, status: string, error?: string, userId?: string, attempt = 1) {
   await rest("notification_delivery_logs", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
@@ -52,20 +52,20 @@ async function logDelivery(eventId: string, companyId: string, channel: string, 
       target_user_id: userId || null,
       status,
       error_message: error || null,
-      attempts: 1,
+      attempts: attempt,
       delivered_at: status === "sent" ? new Date().toISOString() : null,
     }),
   })
 }
 
-async function sendEmail(to: string, subject: string, text: string, html: string) {
+async function sendEmail(to: string, subject: string, text: string, html: string, eventId: string, userId: string) {
   if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) throw new Error("Resend is not configured with a verified sender domain.")
   let lastError: Error | null = null
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
-        headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `${eventId}:${userId}` },
         body: JSON.stringify({ from: RESEND_FROM_EMAIL, to: [to], subject, text, html }),
       })
       const result = await response.json().catch(() => null)
@@ -82,11 +82,11 @@ async function sendEmail(to: string, subject: string, text: string, html: string
 async function processOperationsEvent(record: Record<string, any>) {
   // Conditional claim makes duplicate webhook deliveries harmless.
   const claimed = await rest(
-    `notification_events?id=eq.${encodeURIComponent(record.id)}&status=eq.pending&select=*`,
+    `notification_events?id=eq.${encodeURIComponent(record.id)}&status=in.(pending,failed)&next_attempt_at=lte.${encodeURIComponent(new Date().toISOString())}&attempts=lt.5&select=*`,
     {
       method: "PATCH",
       headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ status: "processing", attempts: Number(record.attempts || 0) + 1 }),
+      body: JSON.stringify({ status: "processing", attempts: Number(record.attempts || 0) + 1, updated_at: new Date().toISOString() }),
     },
   )
   const event = Array.isArray(claimed) ? claimed[0] : null
@@ -113,9 +113,9 @@ async function processOperationsEvent(record: Record<string, any>) {
         : `${awb}: shipment moved from ${payload.previous_status || "Unknown"} to ${payload.current_status || "updated"}.`
 
       if (channels.includes("in_app")) {
-        const inserted = await rest("notifications?select=id", {
+        let notification = (await rest("notifications?on_conflict=event_id,role_target&select=id,title,message,shipment_awb,company_id,role_target", {
           method: "POST",
-          headers: { Prefer: "return=representation" },
+          headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
           body: JSON.stringify({
             role_target: role,
             title,
@@ -123,30 +123,52 @@ async function processOperationsEvent(record: Record<string, any>) {
             shipment_awb: awb || null,
             company_id: event.company_id,
             event_id: event.id,
-            push_delivery_enabled: channels.includes('push'),
+            push_delivery_enabled: false,
           }),
-        })
-        await logDelivery(event.id, event.company_id, "in_app", role, "sent")
-        // The existing notifications INSERT trigger continues to deliver OneSignal push.
-        if (!inserted?.length) throw new Error("In-app notification was not persisted.")
+        }))?.[0]
+        if (!notification) {
+          notification = (await rest(`notifications?event_id=eq.${event.id}&role_target=eq.${encodeURIComponent(role)}&select=id,title,message,shipment_awb,company_id,role_target&limit=1`))?.[0]
+        }
+        if (!notification?.id) throw new Error("In-app notification was not persisted.")
+        await logDelivery(event.id, event.company_id, "in_app", role, "sent", undefined, undefined, Number(event.attempts || 1))
+
+        if (channels.includes("push")) {
+          try {
+            const pushResult = await deliverPush(notification)
+            await logDelivery(event.id, event.company_id, "push", role, pushResult.delivered ? "sent" : "skipped", undefined, undefined, Number(event.attempts || 1))
+          } catch (error) {
+            await logDelivery(event.id, event.company_id, "push", role, "failed", error instanceof Error ? error.message : "Push delivery failed", undefined, Number(event.attempts || 1))
+            throw error
+          }
+        }
       }
 
       if (channels.includes("email")) {
-        const recipients = await rest(
-          `profiles?company_id=eq.${event.company_id}&role=eq.${encodeURIComponent(role)}&email_notifications=eq.true&select=id,email`,
-        )
-        for (const recipient of recipients || []) {
-          try {
-            const providerId = await sendEmail(
-              recipient.email,
-              title,
-              message,
-              `<p>${message.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</p><p><a href="${APP_URL}/dashboard/my-work">Open My Work</a></p>`,
-            )
-            await logDelivery(event.id, event.company_id, "email", role, "sent", undefined, recipient.id)
-            if (providerId) console.log("Email delivered", { eventId: event.id, providerId })
-          } catch (error) {
-            await logDelivery(event.id, event.company_id, "email", role, "failed", error instanceof Error ? error.message : "Email delivery failed", recipient.id)
+        if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) {
+          await logDelivery(event.id, event.company_id, "email", role, "skipped", "Resend sender is not configured.", undefined, Number(event.attempts || 1))
+        } else {
+          const recipients = await rest(
+            `profiles?company_id=eq.${event.company_id}&role=eq.${encodeURIComponent(role)}&email_notifications=eq.true&select=id,email`,
+          )
+          if (!recipients?.length) {
+            await logDelivery(event.id, event.company_id, "email", role, "skipped", "No role members have email notifications enabled.", undefined, Number(event.attempts || 1))
+          }
+          for (const recipient of recipients || []) {
+            try {
+              const providerId = await sendEmail(
+                recipient.email,
+                title,
+                message,
+                `<p>${message.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</p><p><a href="${APP_URL}/dashboard/my-work">Open My Work</a></p>`,
+                event.id,
+                recipient.id,
+              )
+              await logDelivery(event.id, event.company_id, "email", role, "sent", undefined, recipient.id, Number(event.attempts || 1))
+              if (providerId) console.log("Email delivered", { eventId: event.id, providerId })
+            } catch (error) {
+              await logDelivery(event.id, event.company_id, "email", role, "failed", error instanceof Error ? error.message : "Email delivery failed", recipient.id, Number(event.attempts || 1))
+              throw error
+            }
           }
         }
       }
@@ -155,7 +177,7 @@ async function processOperationsEvent(record: Record<string, any>) {
     await rest(`notification_events?id=eq.${event.id}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ status: "processed", processed_at: new Date().toISOString(), last_error: null }),
+      body: JSON.stringify({ status: "processed", processed_at: new Date().toISOString(), last_error: null, updated_at: new Date().toISOString() }),
     })
     return { ok: true, processed: true, policyCount: matching.length }
   } catch (error) {
@@ -166,7 +188,7 @@ async function processOperationsEvent(record: Record<string, any>) {
       body: JSON.stringify({
         status: "failed",
         last_error: message.slice(0, 2000),
-        next_attempt_at: new Date(Date.now() + Math.min(60, 2 ** Number(event.attempts || 0)) * 60_000).toISOString(),
+        next_attempt_at: new Date(Date.now() + Math.min(60, 2 ** Number(event.attempts || 0)) * 60_000).toISOString(),\n        updated_at: new Date().toISOString(),
       }),
     })
     throw error
